@@ -3,96 +3,136 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>可验证电力碳排放因子核算体系 · 形式化方案与计算交互平台</title>
+  <title>Verifiable Carbon · 可验证电力碳排放因子核算体系</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- 顶部学术导航栏 -->
+    <!-- 顶部胶囊导航栏（Artificial Analysis 编辑级轻量风格） -->
     <header class="topbar">
-      <div class="topbar-brand">
-        <div class="brand-accent" aria-hidden="true"></div>
-        <div class="brand-text">
-          <div class="brand-title">
-            可验证电力碳排放因子核算体系
-            <span class="version-badge">形式化交互平台 · v3.3 同步</span>
-          </div>
-          <div class="brand-sub">西安电子科技大学 网络与信息安全学院 · 纯 Pedersen 向量承诺、两阶段随机聚合与可验证明文主干</div>
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <a href="#top" class="brand-pill" id="brand-home" title="回到架构总览">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <rect x="1.5" y="9" width="3.5" height="5.5" rx="1" fill="#ffffff"/>
+                <rect x="6.25" y="5.5" width="3.5" height="9" rx="1" fill="#ffffff"/>
+                <rect x="11" y="1.5" width="3.5" height="13" rx="1" fill="#A78BFA"/>
+              </svg>
+            </span>
+            <span class="brand-pill-name">Verifiable Carbon</span>
+          </a>
+          <span class="meta-chip">v3.4</span>
+          <span class="meta-divider" aria-hidden="true"></span>
+          <span class="meta-inst">西安电子科技大学 · 网络与信息安全学院</span>
         </div>
-      </div>
 
-      <nav class="primary-tabs" role="tablist" aria-label="主导航">
-        <button class="tab-btn active" data-tab="flow" role="tab" aria-selected="true">
-          <span class="tab-idx">01</span>
-          <span class="tab-label">协议流程与数据交换</span>
-        </button>
-        <button class="tab-btn" data-tab="plaintext" role="tab" aria-selected="false">
-          <span class="tab-idx">02</span>
-          <span class="tab-label">明文主干 $F_1\text{–}F_6$ 与约束</span>
-        </button>
-        <button class="tab-btn" data-tab="pedersen" role="tab" aria-selected="false">
-          <span class="tab-idx">03</span>
-          <span class="tab-label">Pedersen 聚合定理与攻防</span>
-        </button>
-        <button class="tab-btn tab-btn-muted" data-tab="experiments" role="tab" aria-selected="false">
-          <span class="tab-idx">04</span>
-          <span class="tab-label">实验与基准</span>
-          <span class="wip-pill">待开发</span>
-        </button>
-      </nav>
+        <nav class="primary-tabs" role="tablist" aria-label="主导航">
+          <button class="tab-btn active" data-tab="flow" role="tab" aria-selected="true">
+            <span class="tab-dot" style="--dot:#7B42FE;"></span>
+            <span class="tab-label">系统架构与数据流</span>
+          </button>
+          <button class="tab-btn" data-tab="plaintext" role="tab" aria-selected="false">
+            <span class="tab-dot" style="--dot:#0E8A5F;"></span>
+            <span class="tab-label">明文演算 $F_1\text{–}F_6$</span>
+          </button>
+          <button class="tab-btn" data-tab="pedersen" role="tab" aria-selected="false">
+            <span class="tab-dot" style="--dot:#EA580C;"></span>
+            <span class="tab-label">Pedersen 聚合攻防</span>
+          </button>
+          <button class="tab-btn" data-tab="experiments" role="tab" aria-selected="false">
+            <span class="tab-dot" style="--dot:#741A67;"></span>
+            <span class="tab-label">基准与规划</span>
+            <span class="wip-pill">待接入</span>
+          </button>
+        </nav>
 
-      <div class="topbar-actions">
-        <button id="btn-present-mode" class="action-btn" title="切换投屏演示模式（大字高对比）">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
-            <path d="M8 21h8M12 17v4"></path>
-          </svg>
-          <span>演示模式</span>
-        </button>
-        <button id="btn-fullscreen" class="action-btn" title="全屏切换">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
-          </svg>
-          <span>全屏</span>
-        </button>
+        <div class="topbar-actions">
+          <button id="btn-present-mode" class="action-btn" title="切换投屏大字模式">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+              <path d="M8 21h8M12 17v4"></path>
+            </svg>
+            <span>投屏字号</span>
+          </button>
+          <button id="btn-fullscreen" class="action-btn action-btn-icon" title="全屏切换" aria-label="全屏切换">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
     <!-- 主内容区域 -->
-    <main class="main-container">
-      <!-- ==================== 板块 1：形式化协议流程与机构数据交换 ==================== -->
+    <main class="main-container" id="top">
+      <!-- ==================== 板块 1：系统结构对照与协议数据流 ==================== -->
       <section id="view-flow" class="view-panel active" role="tabpanel">
-        <!-- 密码学原语规格横条 -->
-        <div class="primitives-strip card" id="flow-primitives-strip">
-          <!-- JS 渲染 KaTeX 形式化原语定义 -->
+        <!-- 编辑级首屏概览：左大标题 + 右四项核心规格速览 -->
+        <div class="editorial-hero">
+          <div class="hero-copy">
+            <div class="hero-eyebrow">
+              <span class="eyebrow-pill">研究方案交互工作台</span>
+              <span class="eyebrow-note">角色空间排布与《方案研究汇报》两张完整系统结构示意图严格对齐</span>
+            </div>
+            <h1 class="hero-title">年度电力排放因子的可验证核算体系</h1>
+            <p class="hero-sub">
+              以纯 Pedersen 向量承诺、两阶段单挑战幂次聚合与跨月加法同态为主干，在零泄露逐机组燃料明细与省际送电矩阵的前提下，对全国、7 区域、30 省级共 40 个年度电力排放因子与统计细表提供公开可核验的密码学证明。
+            </p>
+          </div>
+          <div class="hero-metrics" id="flow-primitives-strip">
+            <!-- JS 渲染 4 项带迷你色标的规格卡片，可展开完整原语公式 -->
+          </div>
         </div>
 
+        <!-- 架构视图模式切换栏（对齐 PDF 两张图：现行 vs 本方案增量 vs 12 步动态） -->
         <div class="flow-toolbar card">
           <div class="toolbar-row">
-            <div class="phase-pills" id="flow-phase-pills"></div>
-            <div class="playback-controls">
-              <button id="btn-step-prev" class="ctrl-btn" title="上一步 (←)">← 上一步</button>
-              <button id="btn-step-play" class="ctrl-btn ctrl-primary" title="自动逐步播放 (Space)">▶ 逐步演示</button>
-              <button id="btn-step-next" class="ctrl-btn" title="下一步 (→)">下一步 →</button>
-              <button id="btn-step-all" class="ctrl-btn" title="查看全景连线">全景视图</button>
+            <div class="mode-switcher-wrap">
+              <div class="aa-segmented" id="flow-mode-switcher" role="group" aria-label="视图模式切换">
+                <button class="aa-seg-btn" data-mode="present">
+                  <span class="seg-swatch" style="background:#52525B;"></span>现行核算体系
+                </button>
+                <button class="aa-seg-btn active" data-mode="proposed">
+                  <span class="seg-swatch" style="background:#DC2626;"></span>本方案可验证体系（增量对照）
+                </button>
+                <button class="aa-seg-btn" data-mode="step">
+                  <span class="seg-swatch" style="background:#7B42FE;"></span>12 步协议动态演示
+                </button>
+              </div>
+              <button class="chip-toggle" id="btn-diff-only" title="在增量对照模式下淡化现行业务线，突出本方案新增信道">
+                仅突出本方案新增
+              </button>
+            </div>
+
+            <div class="playback-controls" id="flow-playback-group">
+              <div class="phase-pills" id="flow-phase-pills"></div>
+              <div class="step-btns">
+                <button id="btn-step-prev" class="ctrl-btn" title="上一步 (←)">← 上一步</button>
+                <button id="btn-step-play" class="ctrl-btn ctrl-primary" title="自动逐步播放 (Space)">▶ 演示</button>
+                <button id="btn-step-next" class="ctrl-btn" title="下一步 (→)">下一步 →</button>
+              </div>
             </div>
           </div>
 
           <div class="toolbar-row toolbar-row-sub">
             <div class="role-filter-group">
-              <span class="filter-title">按角色看隐私边界：</span>
+              <span class="filter-title">角色隐私视角</span>
               <div class="pill-group" id="flow-role-filters"></div>
             </div>
             <div class="channel-legend" id="flow-channel-filters">
+              <button class="legend-chip active" data-channel="existing">
+                <span class="swatch swatch-existing"></span>现行业务与物理流
+              </button>
               <button class="legend-chip active" data-channel="public">
-                <span class="swatch swatch-public"></span>公开承诺 / 清单与摘要
+                <span class="swatch swatch-public"></span>新增：公开承诺与清单
               </button>
               <button class="legend-chip active" data-channel="private">
-                <span class="swatch swatch-private"></span>授权明文 / 承诺开口
+                <span class="swatch swatch-private"></span>新增：授权明文开口
               </button>
               <button class="legend-chip active" data-channel="proof">
-                <span class="swatch swatch-proof"></span>零知识证明 / 回执与日志
+                <span class="swatch swatch-proof"></span>新增：ZK 证明与日志回执
               </button>
             </div>
           </div>
@@ -114,9 +154,10 @@
         <div class="pipeline-header card">
           <div class="pipeline-header-top">
             <div>
-              <h2 class="section-heading">明文计算主干 $F_1\text{–}F_6$ 形式化演算沙盘与零知识算术化映射</h2>
+              <div class="section-kicker"><span class="sq-dot" style="background:#0E8A5F;"></span>PLAINTEXT PIPELINE &amp; ARITHMETIZATION</div>
+              <h2 class="section-heading">明文计算主干 $F_1\text{–}F_6$ 实时演算与 21 组零知识约束对照</h2>
               <p class="section-desc">
-                基于汇报同口径的 <strong>A 厂 1 号机组（11 月实测煤槽）+ 甲/乙/丙三省耦合环路 + 分组统计披露</strong> 实时联动演算。任意调整输入即可同步追踪精确整数流转、M-矩阵逆与残差上界、四位舍入锁定、上下替代表检验及对应的 <strong>21 组零知识约束</strong>。
+                基于汇报同口径的 <strong>A 厂 1 号机组（11 月实测煤槽）+ 甲/乙/丙三省耦合环路 + 分组统计披露</strong> 实时联动演算。任意拖动参数即可同步追踪精确整数流转、M-矩阵逆与残差上界、四位舍入锁定、上下替代表检验及对应的 <strong>21 组零知识约束</strong>。
               </p>
             </div>
             <button id="btn-pt-reset" class="ctrl-btn">↺ 恢复汇报基准算例</button>
@@ -134,7 +175,8 @@
       <!-- ==================== 板块 3：纯 Pedersen 聚合定理与攻防实演 ==================== -->
       <section id="view-pedersen" class="view-panel" role="tabpanel">
         <div class="pedersen-header card">
-          <div>
+          <div class="pedersen-header-copy">
+            <div class="section-kicker"><span class="sq-dot" style="background:#7B42FE;"></span>PURE PEDERSEN VECTOR COMMITMENT &amp; SOUNDNESS</div>
             <h2 class="section-heading">纯 Pedersen 向量承诺、两阶段单挑战幂次聚合与攻防验证</h2>
             <p class="section-desc">
               在真实 <strong>254 位 Pallas 曲线标量域 $\mathbb{F}_{q_{\mathbb G}}$</strong>（$q_{\mathbb G} = \mathtt{0x4000\ldots0001}$）上实时执行多槽随机线性聚合、Schwartz–Zippel 绑定可靠性分析、后挑战抵消与 LLL 短向量攻击分析及 12 期跨月加法同态。
@@ -146,15 +188,17 @@
         <div class="pedersen-grid" id="ped-content"></div>
       </section>
 
-      <!-- ==================== 板块 4：实验与性能基准（待开发） ==================== -->
+      <!-- ==================== 板块 4：实验与性能基准（待接入） ==================== -->
       <section id="view-experiments" class="view-panel" role="tabpanel">
         <div id="exp-content"></div>
       </section>
     </main>
 
     <footer class="footer-bar">
-      <span>年度电力二氧化碳排放因子的可验证核算体系 · 形式化交互演示（离线 KaTeX 渲染）</span>
-      <span class="footer-hints">快捷键：<kbd>←</kbd> / <kbd>→</kbd> 切换步骤 · <kbd>Space</kbd> 播放/暂停 · 点击任意节点或连线查看形式化消息</span>
+      <div class="footer-inner">
+        <span>Verifiable Carbon · 年度电力二氧化碳排放因子的可验证核算体系（离线 KaTeX 渲染）</span>
+        <span class="footer-hints">快捷键：<kbd>←</kbd> / <kbd>→</kbd> 切换步骤 · <kbd>Space</kbd> 播放/暂停 · 点击任意机构或连线查看形式化定义</span>
+      </div>
     </footer>
   </div>
 
