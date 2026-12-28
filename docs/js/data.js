@@ -1,5 +1,5 @@
 /* ==========================================================================
-   统一形式化数据模型（与 report_plan v3.4 及两张完整系统结构示意图严格对齐）
+   统一形式化数据模型（与 report_plan v3.5 及两张完整系统结构示意图严格对齐）
    ========================================================================== */
 window.VC = window.VC || {};
 
@@ -695,7 +695,7 @@ window.VC.DATA = (function () {
       pts: [[456, 450], [478, 450], [478, 616]], labelPos: [478, 514],
       svgText: "B_{π,t}, Π^{sel}_{t}",
       labelTex: "事前概率承诺清单 $B_{\\pi,t}$ 与名单证明 $\\Pi^{\\rm sel}_t$",
-      messageTex: "$$P^\\pi_{t,u} = \\beta^\\pi_{t,u} G_0 + u G_1 + q_{u,t} G_2 + \\probsalt_{u,t} G_3,\\quad \\mathsf x_t^{\\rm sel} = (\\mathit{seed}_t, B_{\\pi,t}, r_{\\pi,t}, P^{\\pi\\star}_t, \\listdigest_t, |L_t|, \\mathrm{period}_t)$$",
+      messageTex: "$$P^\\pi_{t,u} = \\beta^\\pi_{t,u} G_0 + u G_1 + q_{u,t} G_2 + \\probsalt_{u,t} G_3,\\quad \\mathsf x_t^{\\rm sel} = (\\mathit{seed}_t, C_\\pi, B_{\\pi,t}, r_{\\pi,t}, P^{\\pi\\star}_t, \\mathbf b_t^{\\rm sel}, |L_t|, \\mathrm{period}_t)$$",
       verifyTex: "外部使用方逐月验收 $\\zkverify(\\mathsf{vd}^{\\rm sel}_t, \\mathsf x_t^{\\rm sel}, \\Pi^{\\rm sel}_t) = 1$（全年 12 份）。",
       visibility: "抽检概率 $q_{u,t}$ 保密，名单 $L_t$ 与零知识证明公开。",
       threat: "防监管方泄露高风险机组重点稽查概率或偏袒跳过已中签企业。",
@@ -833,7 +833,7 @@ window.VC.DATA = (function () {
     { id: "public", label: "外部公众", focusActors: ["public", "users", "publisher", "log", "prov_mee"] }
   ];
 
-  // 6. 21 组零知识约束（与 report_plan v3.4 严格对齐）
+  // 6. 21 组零知识约束（与 report_plan v3.5 严格对齐）
   const CIRCUIT_IO = {
     F1: {
       name: "月度电路 $\\Pi_t$（M1–M6）",
@@ -867,7 +867,7 @@ window.VC.DATA = (function () {
     },
     Faud: {
       name: "月度抽检名单电路 $\\Pi^{\\rm sel}_t$（S1–S3）",
-      pub: "$\\mathsf x_t^{\\rm sel} = (\\mathit{seed}_t, B_{\\pi,t}, r_{\\pi,t}, P^{\\pi\\star}_t, \\listdigest_t, |L_t|, \\mathrm{period}_t)$",
+      pub: "$\\mathsf x_t^{\\rm sel} = (\\mathit{seed}_t, C_\\pi, B_{\\pi,t}, r_{\\pi,t}, P^{\\pi\\star}_t, \\mathbf b_t^{\\rm sel}, |L_t|, \\mathrm{period}_t)$",
       wit: "$(u, q_{u,t}, \\probsalt_{u,t})_{u\\in\\mathcal R},\\; \\beta^{\\pi\\star}_t,\\; (b_u)_{u\\in\\mathcal R}$"
     }
   };
@@ -952,7 +952,7 @@ window.VC.DATA = (function () {
         id: "A5 (残差)", circuit: "年度 $\\Pi_{\\rm yr}$",
         title: "严格对角占优逐行残差误差界",
         math: "s_j = D_j - \\sum_{l\\ne j} N_{jl} > 0,\\quad |\\psi_j| + \\gamma_j \\le T s_j \\;\\Longrightarrow\\; \\|\\hat{\\mathbf x}-\\mathbf x\\|_\\infty \\le T",
-        desc: "区域预算 $\\gamma_r=n_r u_{\\rm Em}/2$，省级预算 $\\gamma_p=u_{\\rm Em}+T_r R_p$；仅用一次矩阵向量乘即可严格界定无穷范数误差。"
+        desc: "区域预算 $\\gamma_r=n_r u_{\\rm Em}/2$，省级预算 $\\gamma_p=u_{\\rm Em}+T_r R_p$（涵括蒙东/蒙西合省，电路保守统一取 $\\varepsilon_p=u_{\\rm Em}$）；一次矩阵乘法界定无穷范数误差。"
       },
       {
         id: "A6", circuit: "年度 $\\Pi_{\\rm yr}$",
@@ -1008,15 +1008,15 @@ window.VC.DATA = (function () {
       },
       {
         id: "S2", circuit: "抽检 $\\Pi^{\\rm sel}_t$",
-        title: "逐机组伪随机门槛判定",
+        title: "254 位域原生 Poseidon2 抽签门槛判定",
         math: "r_u = \\mathsf{PRF}_{32}(\\mathit{seed}_t, u, \\probsalt_{u,t}),\\quad T_u = \\lfloor 2^{32} q_{u,t}/10^6\\rfloor,\\quad b_u = \\mathbf 1\\{r_u < T_u\\}",
-        desc: "在月报定稿后由公开联合随机种子 $\\mathit{seed}_t$ 确定性地判定每台机组的抽检入选位 $b_u$。"
+        desc: "采用 254 位域原生 Poseidon2 实例化 $\\mathsf{PRF}_{32}$（仅作抽签、非数据承诺），由联合种子 $\\mathit{seed}_t$ 确定性地判定入选位 $b_u$。"
       },
       {
         id: "S3", circuit: "抽检 $\\Pi^{\\rm sel}_t$",
-        title: "绑定入选名单 $L_t$ 与总人数",
-        math: "L_t = [u : b_u = 1]_{u\\uparrow},\\quad |L_t| = \\sum_{u\\in\\mathcal R} b_u",
-        desc: "证明公开抽检名单 $L_t$ 与电路内阈值判定结果完全一致，无遗漏或偏袒删改。"
+        title: "253 位打包公开位向量直连名单与人数",
+        math: "\\mathbf b_t^{\\rm sel} = \\mathsf{Pack}_{253}\\bigl((b_u)_{u\\uparrow}\\bigr)\\in\\mathbb F^9,\\quad L_t = [u : b_u = 1]_{u\\uparrow},\\quad |L_t| = \\sum_{u\\in\\mathcal R} b_u",
+        desc: "将全部入选位按 253 位打包为 9 个域元素的公开位向量 $\\mathbf b_t^{\\rm sel}$ 直连公开输入，免电路内名单哈希，绑定公开名单与总人数。"
       }
     ]
   };
