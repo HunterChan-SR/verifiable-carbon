@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>可验证电力碳排放因子核算体系 · 交互式研究方案演示</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 顶部学术导航栏 -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-accent" aria-hidden="true"></div>
+        <div class="brand-text">
+          <div class="brand-title">
+            可验证电力碳排放因子核算体系
+            <span class="version-badge">方案交互演示 · v3.2 口径</span>
+          </div>
+          <div class="brand-sub">西安电子科技大学 网络与信息安全学院 · 纯 Pedersen 聚合承诺与全链路明文核算</div>
+        </div>
+      </div>
+
+      <nav class="primary-tabs" role="tablist" aria-label="主导航">
+        <button class="tab-btn active" data-tab="flow" role="tab" aria-selected="true">
+          <span class="tab-idx">01</span>
+          <span class="tab-label">数据传递与机构交换</span>
+        </button>
+        <button class="tab-btn" data-tab="plaintext" role="tab" aria-selected="false">
+          <span class="tab-idx">02</span>
+          <span class="tab-label">明文计算 F<sub>1</sub>–F<sub>6</sub> 沙盘</span>
+        </button>
+        <button class="tab-btn" data-tab="pedersen" role="tab" aria-selected="false">
+          <span class="tab-idx">03</span>
+          <span class="tab-label">Pedersen 聚合与攻防</span>
+        </button>
+        <button class="tab-btn tab-btn-muted" data-tab="experiments" role="tab" aria-selected="false">
+          <span class="tab-idx">04</span>
+          <span class="tab-label">实验与基准</span>
+          <span class="wip-pill">待开发</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="btn-present-mode" class="action-btn" title="切换投屏演示模式（大字高对比）">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+            <path d="M8 21h8M12 17v4"></path>
+          </svg>
+          <span>演示模式</span>
+        </button>
+        <button id="btn-fullscreen" class="action-btn" title="全屏切换">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          </svg>
+          <span>全屏</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主内容区域 -->
+    <main class="main-container">
+      <!-- ==================== 板块 1：数据传递与机构交换沙盘 ==================== -->
+      <section id="view-flow" class="view-panel active" role="tabpanel">
+        <div class="flow-toolbar card">
+          <div class="toolbar-row">
+            <div class="phase-pills" id="flow-phase-pills">
+              <!-- JS 渲染 4 个年度阶段 -->
+            </div>
+            <div class="playback-controls">
+              <button id="btn-step-prev" class="ctrl-btn" title="上一步 (←)">← 上一步</button>
+              <button id="btn-step-play" class="ctrl-btn ctrl-primary" title="自动逐步播放 (Space)">▶ 逐步演示</button>
+              <button id="btn-step-next" class="ctrl-btn" title="下一步 (→)">下一步 →</button>
+              <button id="btn-step-all" class="ctrl-btn" title="查看全景连线">全景视图</button>
+            </div>
+          </div>
+
+          <div class="toolbar-row toolbar-row-sub">
+            <div class="role-filter-group">
+              <span class="filter-title">按角色看可见边界：</span>
+              <div class="pill-group" id="flow-role-filters">
+                <!-- JS 渲染视角滤镜 -->
+              </div>
+            </div>
+            <div class="channel-legend" id="flow-channel-filters">
+              <button class="legend-chip active" data-channel="public">
+                <span class="swatch swatch-public"></span>公开数据 / 承诺与摘要
+              </button>
+              <button class="legend-chip active" data-channel="private">
+                <span class="swatch swatch-private"></span>授权明文 / 承诺开口
+              </button>
+              <button class="legend-chip active" data-channel="proof">
+                <span class="swatch swatch-proof"></span>零知识证明 / 回执与日志
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-workspace">
+          <!-- 左侧：交互式数据交换拓扑画布 + 步骤进度条 -->
+          <div class="flow-stage card">
+            <div class="step-banner" id="flow-step-banner">
+              <!-- 当前步骤一句话解读 -->
+            </div>
+            <div class="svg-viewport" id="flow-svg-container">
+              <!-- JS 动态渲染矢量交互拓扑图 -->
+            </div>
+            <div class="step-scrubber" id="flow-step-scrubber">
+              <!-- 12 步快速切换节点 -->
+            </div>
+          </div>
+
+          <!-- 右侧：对象/连线/步骤详情检视抽屉 -->
+          <aside class="flow-inspector card" id="flow-inspector">
+            <!-- JS 动态渲染点击的机构、数据包或当前步骤详情 -->
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== 板块 2：明文计算 F1-F6 贯通沙盘 ==================== -->
+      <section id="view-plaintext" class="view-panel" role="tabpanel">
+        <!-- 顶部 F1-F6 流水线总览与联动数值条 -->
+        <div class="pipeline-header card">
+          <div class="pipeline-header-top">
+            <div>
+              <h2 class="section-heading">明文计算全链路沙盘：从单厂煤耗到 40 个四位因子与防逆推细表</h2>
+              <p class="section-desc">
+                基于汇报中的 <strong>A 厂 1 号机组（11 月实测煤槽）+ 甲/乙/丙三省双向环路 + 分组披露细表</strong> 实时联动计算。拖动任意参数，即可观察数值如何贯通
+                <span class="math">F<sub>1</sub> → F<sub>2</sub> → F<sub>3</sub> → F<sub>4</sub> → F<sub>5</sub> → F<sub>6</sub></span> 并一一映射至 21 组零知识约束。
+              </p>
+            </div>
+            <button id="btn-pt-reset" class="ctrl-btn">↺ 恢复汇报默认算例</button>
+          </div>
+          <div class="pipeline-rail" id="pt-pipeline-rail">
+            <!-- JS 渲染 F1..F6 + F_aud 可点击卡片 -->
+          </div>
+        </div>
+
+        <div class="plaintext-workspace">
+          <!-- 左侧：活算例实时参数面板 -->
+          <aside class="pt-controls card" id="pt-controls">
+            <!-- JS 渲染交互滑块、开关与预设场景 -->
+          </aside>
+
+          <!-- 中间：当前步骤详细计算过程与可视化 -->
+          <div class="pt-stage card" id="pt-stage">
+            <!-- JS 渲染选中阶段 F1..F6 / F_aud 的交互公式、矩阵与可视化尺 -->
+          </div>
+
+          <!-- 右侧：对应的零知识约束与算术化映射 -->
+          <aside class="pt-zk-map card" id="pt-zk-map">
+            <!-- JS 渲染当前步骤对应的 M1-M6 / A1-A7 / D1-D5 / S1-S3 约束卡片 -->
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== 板块 3：纯 Pedersen 聚合与攻防演示 ==================== -->
+      <section id="view-pedersen" class="view-panel" role="tabpanel">
+        <div class="pedersen-header card">
+          <div>
+            <h2 class="section-heading">纯 Pedersen 向量承诺、两阶段单挑战幂次聚合与攻防实演</h2>
+            <p class="section-desc">
+              在浏览器中以真实 <strong>254 位 Pallas 标量阶 <span class="math">q<sub>G</sub></span></strong> 执行多槽随机线性聚合与跨月加法同态，复现随稿复核程序（<code>check/run.py</code>）的 4 槽算例与攻防测试。
+            </p>
+          </div>
+          <div class="pedersen-scenario-bar" id="ped-scenario-bar">
+            <!-- JS 渲染 4 个场景按钮 + Phase-1 开关 -->
+          </div>
+        </div>
+
+        <div class="pedersen-grid" id="ped-content">
+          <!-- JS 动态渲染 4 槽聚合视图、攻防结果与 12 期同态群加演示 -->
+        </div>
+      </section>
+
+      <!-- ==================== 板块 4：实验与性能基准（待开发） ==================== -->
+      <section id="view-experiments" class="view-panel" role="tabpanel">
+        <div id="exp-content">
+          <!-- JS 渲染清晰的「待开发」实验规划与指标骨架 -->
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer-bar">
+      <span>年度电力二氧化碳排放因子的可验证核算体系 · 交互式方案演示</span>
+      <span class="footer-hints">快捷键：<kbd>←</kbd> / <kbd>→</kbd> 切换步骤 · <kbd>Space</kbd> 播放/暂停 · 点击任意节点或连线查看数据结构</span>
+    </footer>
+  </div>
+
+  <!-- 零构建经典脚本顺序加载（支持 file:// 离线双击与 GitHub Pages 直接打开） -->
+  <script src="js/data.js"></script>
+  <script src="js/flow.js"></script>
+  <script src="js/plaintext.js"></script>
+  <script src="js/pedersen.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
