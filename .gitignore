@@ -1,0 +1,6 @@
+# Local workspace artifacts, archives, logs, and drafts
+_local/
+
+# macOS & local tool caches
+.DS_Store
+.build/

@@ -1,0 +1,11 @@
+[submodule "verifiable-carbon-docs"]
+	path = verifiable-carbon-docs
+	url = https://github.com/HunterChan-SR/verifiable-carbon-docs.git
+[submodule "verifiable-carbon-experiments"]
+	path = verifiable-carbon-experiments
+	url = https://github.com/HunterChan-SR/verifiable-carbon-experiments.git
+[submodule "verifiable-carbon-agents-skill"]
+	path = verifiable-carbon-agents-skill
+	url = https://github.com/HunterChan-SR/verifiable-carbon-agents-skill.git
+	update = none
+	ignore = all
