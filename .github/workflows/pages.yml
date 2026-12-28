@@ -24,10 +24,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout (skip private submodules)
-        uses: actions/checkout@v4
-        with:
-          submodules: false
+      - name: Checkout SHA-256 repo (skip private submodules)
+        run: |
+          git clone --depth=1 --branch main --no-recurse-submodules \
+            "https://github.com/${{ github.repository }}.git" .
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload docs artifact
