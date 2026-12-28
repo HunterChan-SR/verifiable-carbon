@@ -4,31 +4,23 @@
 window.VC = window.VC || {};
 
 window.VC.DATA = (function () {
-  // 1. 首屏核心规格卡片（Artificial Analysis 风格：迷你色块 + 精炼形式化定义）
+  // 1. 密码学原语记号参考（默认折叠于工作台页头，供按需查阅）
   const PRIMITIVES = [
     {
-      color: "#7B42FE",
-      stat: "0 哈希/电路",
-      title: "纯 Pedersen 向量承诺",
-      body: "$\\pedcommit(\\mathbf m;\\beta)=\\beta G_0+\\sum m_d G_d\\in\\mathbb G$（$q_{\\mathbb G}\\approx 2^{254}$），DL 绑定、完美隐藏且跨月同态。"
+      title: "Pedersen 向量承诺",
+      body: "$\\pedcommit(\\mathbf m;\\beta)=\\beta G_0+\\sum_{d=1}^{L} m_d G_d\\in\\mathbb G$（$q_{\\mathbb G}\\approx 2^{254}$），DL 假设下完美隐藏、计算绑定且线性同态。"
     },
     {
-      color: "#000000",
-      stat: "作弊 < 2⁻²⁴¹",
       title: "两阶段单挑战幂次聚合",
-      body: "Phase 1 先固定见证 $\\witnesscm{\\tilde{\\mathbf Z}_t}$，Phase 2 以 $r_t^i$ 将 4,450 槽聚为唯一 1 条 16 基点等式。"
+      body: "Phase 1 先绑定见证多项式承诺 $\\witnesscm{\\tilde{\\mathbf Z}_t}$，Phase 2 派生单挑战 $r_t$ 并以 $\\lambda_i=r_t^i$ 折叠为唯一 1 条固定基点等式。"
     },
     {
-      color: "#0E8A5F",
-      stat: "21 约束 · 14 证",
-      title: "四类曲线友好 ZK 电路",
-      body: "Halo2 / Pasta 原生 254 位域：月度 $\\Pi_t$（M1–M6）、年度 $\\Pi_{\\rm yr}$（A1–A7）、披露 $\\Pi^{\\rm rel}$（D1–D5）、抽检 $\\Pi^{\\rm sel}_t$（S1–S3）。"
+      title: "四类电路与 21 组约束",
+      body: "254 位曲线友好标量域：月度 $\\Pi_t$（M1–M6）、年度 $\\Pi_{\\rm yr}$（A1–A7）、披露 $\\Pi^{\\rm rel}$（D1–D5）、抽检 $\\Pi^{\\rm sel}_t$（S1–S3）。"
     },
     {
-      color: "#EA580C",
-      stat: "≥3/4 见证",
-      title: "电路外透明日志与物理审计",
-      body: "SHA-256 + Ed25519 + RFC 9162 四方联署锚定清单与回执；热耗检测与留样复测（$F_{\\rm aud}$）闭合实物边界。"
+      title: "电路外日志与物理审计",
+      body: "SHA-256 + Ed25519 + RFC 9162 透明日志（四方 $\\ge 3/4$ 联署）；热耗异常检测与留样复测（$F_{\\rm aud}$）约束源头实物真实性。"
     }
   ];
 
