@@ -492,35 +492,35 @@ window.VC.PLAINTEXT = (function () {
       `;
 
       const loopSvg = `
-        <svg viewBox="0 0 360 222" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;background:#fbfcfe;border:1px solid #e2e9f2;border-radius:8px;">
+        <svg viewBox="0 0 360 222" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;">
           <defs>
             <marker id="loop-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-              <path d="M0,1 L9,5 L0,9 z" fill="#004182"></path>
+              <path d="M0,1 L9,5 L0,9 z" fill="#000000"></path>
             </marker>
           </defs>
-          <path d="M 148 70 Q 95 102 86 144" fill="none" stroke="#004182" stroke-width="2.2" marker-end="url(#loop-arr)"></path>
-          <rect x="40" y="92" width="78" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
-          <text x="79" y="106" text-anchor="middle" font-size="10.8" font-weight="700" fill="#004182">${res.pairs[0].fAB} TWh</text>
+          <path d="M 148 70 Q 95 102 86 144" fill="none" stroke="#000000" stroke-width="2" marker-end="url(#loop-arr)"></path>
+          <rect x="40" y="92" width="78" height="20" rx="10" fill="#f4f0ff" stroke="#7b42fe" stroke-width="1"></rect>
+          <text x="79" y="106" text-anchor="middle" font-size="10.6" font-weight="700" fill="#7b42fe">${res.pairs[0].fAB} TWh</text>
 
-          <path d="M 118 176 Q 180 200 242 176" fill="none" stroke="#004182" stroke-width="2.2" marker-end="url(#loop-arr)"></path>
-          <rect x="141" y="182" width="78" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
-          <text x="180" y="196" text-anchor="middle" font-size="10.8" font-weight="700" fill="#004182">${res.pairs[1].fAB} TWh</text>
+          <path d="M 118 176 Q 180 200 242 176" fill="none" stroke="#000000" stroke-width="2" marker-end="url(#loop-arr)"></path>
+          <rect x="141" y="182" width="78" height="20" rx="10" fill="#f4f0ff" stroke="#7b42fe" stroke-width="1"></rect>
+          <text x="180" y="196" text-anchor="middle" font-size="10.6" font-weight="700" fill="#7b42fe">${res.pairs[1].fAB} TWh</text>
 
-          <path d="M 274 144 Q 265 102 212 70" fill="none" stroke="#004182" stroke-width="2.2" marker-end="url(#loop-arr)"></path>
-          <rect x="242" y="92" width="78" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
-          <text x="281" y="106" text-anchor="middle" font-size="10.8" font-weight="700" fill="#004182">${res.pairs[2].fAB} TWh</text>
+          <path d="M 274 144 Q 265 102 212 70" fill="none" stroke="#000000" stroke-width="2" marker-end="url(#loop-arr)"></path>
+          <rect x="242" y="92" width="78" height="20" rx="10" fill="#f4f0ff" stroke="#7b42fe" stroke-width="1"></rect>
+          <text x="281" y="106" text-anchor="middle" font-size="10.6" font-weight="700" fill="#7b42fe">${res.pairs[2].fAB} TWh</text>
 
-          <rect x="124" y="14" width="112" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
-          <text x="180" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#004182">甲省 (${svgLabel("s_{1}")}=${res.margins[0]})</text>
-          <text x="180" y="52" text-anchor="middle" font-size="10.5" fill="#af2125" font-weight="700">x̂ = ${res.xHat[0].toFixed(6)}</text>
+          <rect x="124" y="14" width="112" height="54" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1.8"></rect>
+          <text x="180" y="34" text-anchor="middle" font-size="12.2" font-weight="700" fill="#000000">甲省 (${svgLabel("s_{1}")}=${res.margins[0]})</text>
+          <text x="180" y="52" text-anchor="middle" font-size="10.5" fill="#dc2626" font-weight="700">x̂ = ${res.xHat[0].toFixed(6)}</text>
 
-          <rect x="18" y="146" width="112" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
-          <text x="74" y="166" text-anchor="middle" font-size="12.5" font-weight="700" fill="#004182">乙省 (${svgLabel("s_{2}")}=${res.margins[1]})</text>
-          <text x="74" y="184" text-anchor="middle" font-size="10.5" fill="#117a53" font-weight="700">x̂ = ${res.xHat[1].toFixed(6)}</text>
+          <rect x="18" y="146" width="112" height="54" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1.8"></rect>
+          <text x="74" y="166" text-anchor="middle" font-size="12.2" font-weight="700" fill="#000000">乙省 (${svgLabel("s_{2}")}=${res.margins[1]})</text>
+          <text x="74" y="184" text-anchor="middle" font-size="10.5" fill="#0e8a5f" font-weight="700">x̂ = ${res.xHat[1].toFixed(6)}</text>
 
-          <rect x="230" y="146" width="112" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
-          <text x="286" y="166" text-anchor="middle" font-size="12.5" font-weight="700" fill="#004182">丙省 (${svgLabel("s_{3}")}=${res.margins[2]})</text>
-          <text x="286" y="184" text-anchor="middle" font-size="10.5" fill="#117a53" font-weight="700">x̂ = ${res.xHat[2].toFixed(6)}</text>
+          <rect x="230" y="146" width="112" height="54" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1.8"></rect>
+          <text x="286" y="166" text-anchor="middle" font-size="12.2" font-weight="700" fill="#000000">丙省 (${svgLabel("s_{3}")}=${res.margins[2]})</text>
+          <text x="286" y="184" text-anchor="middle" font-size="10.5" fill="#0e8a5f" font-weight="700">x̂ = ${res.xHat[2].toFixed(6)}</text>
         </svg>
       `;
 
@@ -581,19 +581,19 @@ window.VC.PLAINTEXT = (function () {
               </div>
             </div>
             <svg class="ruler-svg" viewBox="0 0 560 56" xmlns="http://www.w3.org/2000/svg">
-              <line x1="18" y1="30" x2="542" y2="30" stroke="#cbd5e1" stroke-width="2"></line>
+              <line x1="18" y1="30" x2="542" y2="30" stroke="#d4d4d8" stroke-width="2"></line>
               ${r.cellLo >= viewLo && r.cellLo <= viewHi ? `
-                <line x1="${xBndLo.toFixed(1)}" y1="10" x2="${xBndLo.toFixed(1)}" y2="48" stroke="#af2125" stroke-width="1.6" stroke-dasharray="4 3"></line>
-                <text x="${xBndLo.toFixed(1)}" y="54" text-anchor="middle" font-size="9.5" fill="#af2125">${r.cellLo.toFixed(6)}</text>
+                <line x1="${xBndLo.toFixed(1)}" y1="10" x2="${xBndLo.toFixed(1)}" y2="48" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"></line>
+                <text x="${xBndLo.toFixed(1)}" y="54" text-anchor="middle" font-size="9.5" fill="#dc2626">${r.cellLo.toFixed(6)}</text>
               ` : ""}
               ${r.cellHi >= viewLo && r.cellHi <= viewHi ? `
-                <line x1="${xBndHi.toFixed(1)}" y1="10" x2="${xBndHi.toFixed(1)}" y2="48" stroke="#af2125" stroke-width="1.6" stroke-dasharray="4 3"></line>
-                <text x="${xBndHi.toFixed(1)}" y="54" text-anchor="middle" font-size="9.5" fill="#af2125">${r.cellHi.toFixed(6)} (边界)</text>
+                <line x1="${xBndHi.toFixed(1)}" y1="10" x2="${xBndHi.toFixed(1)}" y2="48" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"></line>
+                <text x="${xBndHi.toFixed(1)}" y="54" text-anchor="middle" font-size="9.5" fill="#dc2626">${r.cellHi.toFixed(6)} (边界)</text>
               ` : ""}
               <rect x="${(xCenter - errW / 2).toFixed(1)}" y="21" width="${errW.toFixed(1)}" height="18" rx="4"
-                fill="${r.locked ? "#117a53" : "#af2125"}" opacity="0.28" stroke="${r.locked ? "#117a53" : "#af2125"}" stroke-width="1.5"></rect>
-              <circle cx="${xCenter.toFixed(1)}" cy="30" r="4.2" fill="${r.locked ? "#117a53" : "#af2125"}"></circle>
-              <text x="${xCenter.toFixed(1)}" y="14" text-anchor="middle" font-size="10" font-weight="700" fill="${r.locked ? "#117a53" : "#af2125"}">x̂ = ${r.xHat.toFixed(8)}</text>
+                fill="${r.locked ? "#0e8a5f" : "#dc2626"}" opacity="0.24" stroke="${r.locked ? "#0e8a5f" : "#dc2626"}" stroke-width="1.5"></rect>
+              <circle cx="${xCenter.toFixed(1)}" cy="30" r="4.2" fill="${r.locked ? "#0e8a5f" : "#dc2626"}"></circle>
+              <text x="${xCenter.toFixed(1)}" y="14" text-anchor="middle" font-size="10" font-weight="700" fill="${r.locked ? "#0e8a5f" : "#dc2626"}">x̂ = ${r.xHat.toFixed(8)}</text>
             </svg>
           </div>
         `;
@@ -645,7 +645,8 @@ window.VC.PLAINTEXT = (function () {
         <div class="formula-box">
           <div class="eq-header"><span>敏感指示函数、整数保护宽度与装机容量物理上界</span><span class="eq-tag">对应约束 D2–D4</span></div>
           ${tex(`s_c = \\mathbf 1\\!\\left\\{N_c < N_{\\min} \\lor \\bigvee_{d\\in\\{\\text{热},\\text{燃}\\}}\\bigl(100y_{1,d}>\\kappa Y_d \\lor 100 Y_{{\\rm rest},d}<\\eta_{\\rm prot}y_{1,d}\\bigr)\\right\\}`, true)}
-          ${tex(`W = \\left\\lceil\\max\\!\\left(0,\\,\\frac{\\eta_{\\rm prot}y_1-100Y_{\\rm rest}}{100 d_{\\rm unit}},\\,\\frac{\\eta_{\\rm rel}y_{\\rm pub}}{100}\\right)\\right\\rceil,\\quad W_E = \\left\\lceil\\frac{W_H E}{H}\\right\\rceil,\\quad \\overline H_c = \\lfloor 105\\,120 K_c\\rfloor,\\; \\overline E_c = \\lfloor 10\\,512 K_c\\rfloor`, true)}
+          ${tex(`W = \\left\\lceil\\max\\!\\left(0,\\,\\frac{\\eta_{\\rm prot}y_1-100Y_{\\rm rest}}{100 d_{\\rm unit}},\\,\\frac{\\eta_{\\rm rel}y_{\\rm pub}}{100}\\right)\\right\\rceil,\\qquad W_E = \\left\\lceil\\frac{W_H E}{H}\\right\\rceil`, true)}
+          ${tex(`\\overline H_c = \\lfloor 105\\,120 K_c\\rfloor,\\qquad \\overline E_c = \\lfloor 10\\,512 K_c\\rfloor`, true)}
         </div>
 
         <div class="kpi-row kpi-4">
@@ -677,7 +678,7 @@ window.VC.PLAINTEXT = (function () {
             <span>真实格排放 $y_{\\rm pub} = ${res.cellTotalE.toLocaleString()}\\,\\mathrm{tCO_2}$，$W = ${res.widthReq.toLocaleString()}\\,\\mathrm{tCO_2}$</span>
           </div>
           <svg class="ruler-svg" viewBox="0 0 560 58" xmlns="http://www.w3.org/2000/svg">
-            <line x1="30" y1="32" x2="530" y2="32" stroke="#cbd5e1" stroke-width="2"></line>
+            <line x1="30" y1="32" x2="530" y2="32" stroke="#d4d4d8" stroke-width="2"></line>
             ${(() => {
               const mapP = p => 280 + (p / 30) * 230;
               const reqP = Math.min(28, (res.widthReq / res.cellTotalE) * 100);
@@ -686,14 +687,14 @@ window.VC.PLAINTEXT = (function () {
               const xActL = mapP(-actP), xActR = mapP(actP);
               return `
                 <rect x="${xActL.toFixed(1)}" y="18" width="${(xActR - xActL).toFixed(1)}" height="28" rx="4"
-                  fill="${res.twinTablePass ? "#117a53" : "#af2125"}" opacity="0.22" stroke="${res.twinTablePass ? "#117a53" : "#af2125"}" stroke-width="1.5"></rect>
-                <line x1="${xReqL.toFixed(1)}" y1="10" x2="${xReqL.toFixed(1)}" y2="50" stroke="#004182" stroke-width="2" stroke-dasharray="4 3"></line>
-                <line x1="${xReqR.toFixed(1)}" y1="10" x2="${xReqR.toFixed(1)}" y2="50" stroke="#004182" stroke-width="2" stroke-dasharray="4 3"></line>
-                <circle cx="280" cy="32" r="4.5" fill="#004182"></circle>
-                <text x="${Math.min(xActL, 268).toFixed(1)}" y="14" text-anchor="end" font-size="9.5" fill="${res.twinTablePass ? "#117a53" : "#af2125"}" font-weight="700">${svgLabel("Y^{-}")} (-${actP.toFixed(1)}%)</text>
-                <text x="${Math.max(xActR, 292).toFixed(1)}" y="14" text-anchor="start" font-size="9.5" fill="${res.twinTablePass ? "#117a53" : "#af2125"}" font-weight="700">${svgLabel("Y^{+}")} (+${actP.toFixed(1)}%)</text>
-                <text x="${Math.max(xReqR, 292).toFixed(1)}" y="56" text-anchor="start" font-size="9" fill="#004182">保护线 +W (+${reqP.toFixed(1)}%)</text>
-                <text x="${Math.min(xReqL, 268).toFixed(1)}" y="56" text-anchor="end" font-size="9" fill="#004182">保护线 -W (-${reqP.toFixed(1)}%)</text>
+                  fill="${res.twinTablePass ? "#0e8a5f" : "#dc2626"}" opacity="0.2" stroke="${res.twinTablePass ? "#0e8a5f" : "#dc2626"}" stroke-width="1.5"></rect>
+                <line x1="${xReqL.toFixed(1)}" y1="10" x2="${xReqL.toFixed(1)}" y2="50" stroke="#7b42fe" stroke-width="2" stroke-dasharray="4 3"></line>
+                <line x1="${xReqR.toFixed(1)}" y1="10" x2="${xReqR.toFixed(1)}" y2="50" stroke="#7b42fe" stroke-width="2" stroke-dasharray="4 3"></line>
+                <circle cx="280" cy="32" r="4.5" fill="#000000"></circle>
+                <text x="${Math.min(xActL, 268).toFixed(1)}" y="14" text-anchor="end" font-size="9.5" fill="${res.twinTablePass ? "#0e8a5f" : "#dc2626"}" font-weight="700">${svgLabel("Y^{-}")} (-${actP.toFixed(1)}%)</text>
+                <text x="${Math.max(xActR, 292).toFixed(1)}" y="14" text-anchor="start" font-size="9.5" fill="${res.twinTablePass ? "#0e8a5f" : "#dc2626"}" font-weight="700">${svgLabel("Y^{+}")} (+${actP.toFixed(1)}%)</text>
+                <text x="${Math.max(xReqR, 292).toFixed(1)}" y="56" text-anchor="start" font-size="9" fill="#7b42fe">保护线 +W (+${reqP.toFixed(1)}%)</text>
+                <text x="${Math.min(xReqL, 268).toFixed(1)}" y="56" text-anchor="end" font-size="9" fill="#7b42fe">保护线 -W (-${reqP.toFixed(1)}%)</text>
               `;
             })()}
           </svg>

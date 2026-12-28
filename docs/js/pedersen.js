@@ -261,7 +261,7 @@ window.VC.PEDERSEN = (function () {
               return `
                 <button class="month-chip ${on ? "selected" : ""}" data-month="${m}">
                   <div style="font-size:0.78rem;">${m} 月</div>
-                  <div style="font-size:0.7rem;color:var(--ink-500);">${kt} 万t</div>
+                  <div class="month-sub" style="font-size:0.7rem;color:var(--ink-500);">${kt} 万t</div>
                 </button>
               `;
             }).join("")}
@@ -374,9 +374,9 @@ window.VC.PEDERSEN = (function () {
 
           <table class="kv-table" style="margin-top:8px;">
             <tr><th>清单摘要 $B_t$</th><td><div class="hex-line">0x${sim.manifestB.slice(0, 28)}…</div></td></tr>
-            <tr><th>Phase 1 $\\witnesscm{\\tilde{\\mathbf Z}_t}$</th><td><div class="hex-line">${state.phase1Enabled ? `0x${sim.cmWit.slice(0, 28)}…` : "（已关闭 —— 未进入挑战转录！）"} ${state.phase1Enabled && sim.cmWit !== sim.cmOrig ? "<strong style='color:#af2125'>[已变化]</strong>" : ""}</div></td></tr>
-            <tr><th>单挑战 $r_t$</th><td><div class="hex-line">${shortHex(sim.rUsed)} ${sim.rUsed !== sim.rHonest ? "<strong style='color:#af2125'>[重派生，抵消失效]</strong>" : ""}</div></td></tr>
-            <tr><th>偏差多项式求值 $\\Delta_5(r_t)$</th><td><div class="hex-line">${fullHex(sim.delta5Eval)} ${sim.delta5Eval === 0n ? (state.scenario === "cancel_attack" ? "<strong style='color:#c26a0a'>[= 0 抵消成功!]</strong>" : "<strong style='color:#117a53'>[= 0 无偏差]</strong>") : "<strong style='color:#af2125'>[≠ 0 篡改暴露]</strong>"}</div></td></tr>
+            <tr><th>Phase 1 $\\witnesscm{\\tilde{\\mathbf Z}_t}$</th><td><div class="hex-line">${state.phase1Enabled ? `0x${sim.cmWit.slice(0, 28)}…` : "（已关闭 —— 未进入挑战转录！）"} ${state.phase1Enabled && sim.cmWit !== sim.cmOrig ? "<strong style='color:#dc2626'>[已变化]</strong>" : ""}</div></td></tr>
+            <tr><th>单挑战 $r_t$</th><td><div class="hex-line">${shortHex(sim.rUsed)} ${sim.rUsed !== sim.rHonest ? "<strong style='color:#dc2626'>[重派生，抵消失效]</strong>" : ""}</div></td></tr>
+            <tr><th>偏差多项式求值 $\\Delta_5(r_t)$</th><td><div class="hex-line">${fullHex(sim.delta5Eval)} ${sim.delta5Eval === 0n ? (state.scenario === "cancel_attack" ? "<strong style='color:#ea580c'>[= 0 抵消成功!]</strong>" : "<strong style='color:#0e8a5f'>[= 0 无偏差]</strong>") : "<strong style='color:#dc2626'>[≠ 0 篡改暴露]</strong>"}</div></td></tr>
             <tr><th>公开侧 $P_t^\\star$</th><td><div class="hex-line">${shortHex(sim.pStarPublic)}</div></td></tr>
             <tr><th>电路侧 $\\pedcommit(\\mathbf z_t^\\star; \\beta_t^\\star)$</th><td><div class="hex-line">${shortHex(sim.pStarCircuit)}</div></td></tr>
           </table>
