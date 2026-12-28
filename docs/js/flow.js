@@ -99,10 +99,7 @@ window.VC.FLOW = (function () {
     const el = document.getElementById("flow-primitives-strip");
     el.innerHTML = PRIMITIVES.map(p => `
       <div class="prim-item">
-        <div class="prim-head">
-          <span class="prim-title"><span class="sq-dot" style="background:${p.color};"></span>${p.title}</span>
-          <span class="prim-stat">${p.stat}</span>
-        </div>
+        <div class="prim-title">${p.title}</div>
         <div class="prim-body">${p.body}</div>
       </div>
     `).join("");
@@ -946,6 +943,16 @@ window.VC.FLOW = (function () {
 
   function init() {
     renderPrimitivesStrip();
+
+    const primToggle = document.getElementById("btn-toggle-primitives");
+    const primDrawer = document.getElementById("flow-primitives-drawer");
+    if (primToggle && primDrawer) {
+      primToggle.addEventListener("click", () => {
+        const expanded = primToggle.getAttribute("aria-expanded") === "true";
+        primToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
+        primDrawer.classList.toggle("is-hidden", expanded);
+      });
+    }
 
     document.querySelectorAll("#flow-mode-switcher .aa-seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {

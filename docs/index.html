@@ -69,21 +69,22 @@
     <main class="main-container" id="top">
       <!-- ==================== 板块 1：系统结构对照与协议数据流 ==================== -->
       <section id="view-flow" class="view-panel active" role="tabpanel">
-        <!-- 编辑级首屏概览：左大标题 + 右四项核心规格速览 -->
-        <div class="editorial-hero">
-          <div class="hero-copy">
-            <div class="hero-eyebrow">
-              <span class="eyebrow-pill">研究方案交互工作台</span>
-              <span class="eyebrow-note">角色空间排布与《方案研究汇报》两张完整系统结构示意图严格对齐</span>
-            </div>
-            <h1 class="hero-title">年度电力排放因子的可验证核算体系</h1>
-            <p class="hero-sub">
-              以纯 Pedersen 向量承诺、两阶段单挑战幂次聚合与跨月加法同态为主干，在零泄露逐机组燃料明细与省际送电矩阵的前提下，对全国、7 区域、30 省级共 40 个年度电力排放因子与统计细表提供公开可核验的密码学证明。
-            </p>
+        <!-- 克制单行工作台页头（默认收起原语记号，首屏直达架构图） -->
+        <div class="workbench-header">
+          <div class="workbench-title-group">
+            <h1 class="workbench-title">系统结构与协议数据流</h1>
+            <span class="workbench-sub">机构排布与汇报两张完整系统结构示意图一致，支持原地对照现行流程与可验证方案。</span>
           </div>
-          <div class="hero-metrics" id="flow-primitives-strip">
-            <!-- JS 渲染 4 项带迷你色标的规格卡片，可展开完整原语公式 -->
-          </div>
+          <button id="btn-toggle-primitives" class="ref-toggle-btn" aria-expanded="false" aria-controls="flow-primitives-drawer">
+            <span>密码学原语记号</span>
+            <svg class="chev-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <div id="flow-primitives-drawer" class="primitives-drawer is-hidden">
+          <div class="primitives-ref-grid" id="flow-primitives-strip"></div>
         </div>
 
         <!-- 架构视图模式切换栏（对齐 PDF 两张图：现行 vs 本方案增量 vs 12 步动态） -->

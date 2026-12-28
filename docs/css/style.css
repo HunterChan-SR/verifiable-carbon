@@ -351,61 +351,87 @@ body.present-mode .main-container {
 
 .section-desc strong { color: var(--ink-800); font-weight: 600; }
 
-/* 编辑级首屏概览（Hero） */
-.editorial-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
-  gap: 24px;
-  align-items: end;
-  padding-bottom: 18px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.hero-eyebrow {
+/* 克制单行工作台页头与可折叠原语参考条 */
+.workbench-header {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-light);
   flex-wrap: wrap;
 }
 
-.eyebrow-pill {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--accent-purple);
-  background: var(--accent-purple-soft);
-  border: 1px solid var(--accent-purple-border);
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
+.workbench-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.eyebrow-note {
-  font-size: 0.78rem;
-  color: var(--ink-500);
-}
-
-.hero-title {
-  margin: 0 0 8px;
+.workbench-title {
+  margin: 0;
   font-family: var(--font-serif);
-  font-size: 2.15rem;
+  font-size: 1.32rem;
   font-weight: 600;
-  line-height: 1.16;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
   color: var(--ink-900);
 }
 
-.hero-sub {
-  margin: 0;
-  font-size: 0.88rem;
+.workbench-sub {
+  font-size: 0.82rem;
   color: var(--ink-500);
-  line-height: 1.62;
-  max-width: 56ch;
 }
 
-.hero-metrics {
+.ref-toggle-btn {
+  appearance: none;
+  border: 1px solid var(--border-light);
+  background: #ffffff;
+  color: var(--ink-700);
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+  white-space: nowrap;
+}
+
+.ref-toggle-btn:hover {
+  border-color: var(--ink-900);
+  color: var(--ink-900);
+}
+
+.ref-toggle-btn[aria-expanded="true"] {
+  background: var(--bg-subtle);
+  border-color: var(--ink-900);
+  color: var(--ink-900);
+}
+
+.ref-toggle-btn .chev-icon {
+  transition: transform 0.16s ease;
+}
+
+.ref-toggle-btn[aria-expanded="true"] .chev-icon {
+  transform: rotate(180deg);
+}
+
+.primitives-drawer {
+  margin-bottom: 12px;
+}
+
+.primitives-drawer.is-hidden {
+  display: none;
+}
+
+.primitives-ref-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -413,43 +439,20 @@ body.present-mode .main-container {
   border: 1px solid var(--border-light);
   border-radius: var(--radius-sm);
   background: var(--bg-subtle);
-  padding: 10px 12px;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.prim-item:hover {
-  border-color: var(--ink-900);
-  background: #ffffff;
-}
-
-.prim-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
+  padding: 9px 11px;
 }
 
 .prim-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--ink-900);
-}
-
-.prim-stat {
-  font-family: var(--font-mono);
-  font-size: 0.73rem;
-  font-weight: 600;
-  color: var(--ink-500);
+  margin-bottom: 4px;
 }
 
 .prim-body {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--ink-500);
-  line-height: 1.46;
+  line-height: 1.48;
 }
 
 /* 公式与定理容器 */
@@ -1358,7 +1361,7 @@ kbd {
 }
 
 @media (max-width: 1120px) {
-  .editorial-hero { grid-template-columns: 1fr; gap: 14px; }
+  .primitives-ref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .flow-workspace { grid-template-columns: 1fr; }
   .flow-inspector { position: static; max-height: none; }
   .plaintext-workspace { grid-template-columns: 270px minmax(0, 1fr); }
@@ -1369,7 +1372,7 @@ kbd {
 
 @media (max-width: 900px) {
   .meta-divider, .meta-inst { display: none; }
-  .hero-metrics, .pipeline-rail, .exp-grid, .matrix-layout { grid-template-columns: 1fr; }
+  .primitives-ref-grid, .pipeline-rail, .exp-grid, .matrix-layout { grid-template-columns: 1fr; }
   .plaintext-workspace { grid-template-columns: 1fr; }
   .pt-controls { position: static; max-height: none; }
   .step-scrubber { grid-template-columns: repeat(4, minmax(0, 1fr)); }
