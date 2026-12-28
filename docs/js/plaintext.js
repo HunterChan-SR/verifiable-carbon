@@ -1,97 +1,106 @@
 /* ==========================================================================
-   板块 2：F1-F6 明文计算全链路实时联动沙盘 + 对应零知识约束映射
+   板块 2：明文主干 F1-F6 形式化演算沙盘 + 21 组零知识约束（全 KaTeX 排印）
    ========================================================================== */
 window.VC = window.VC || {};
 
 window.VC.PLAINTEXT = (function () {
-  const { DEFAULT_PT, CONSTRAINTS } = window.VC.DATA;
+  const { DEFAULT_PT, CIRCUIT_IO, CONSTRAINTS } = window.VC.DATA;
+  const { tex, typeset, svgLabel } = window.VC.MATH;
 
   const state = Object.assign({}, DEFAULT_PT, {
-    activeStage: "F1" // "F1"|"F2"|"F3"|"F4"|"F5"|"F6"|"Faud"
+    activeStage: "F1"
   });
 
-  // 3×3 精确高斯消元（列主元）
-  function solve3x3(A, b) {
-    const M = A.map((row, i) => [row[0], row[1], row[2], b[i]]);
+  // 3×3 高斯-约当消元：同时返回解向量 x 与精确逆矩阵 A^{-1}
+  function solveAndInvert3x3(A, b) {
+    const aug = [0, 1, 2].map(i => [
+      A[i][0], A[i][1], A[i][2],
+      i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0,
+      b[i]
+    ]);
     for (let col = 0; col < 3; col++) {
       let piv = col;
       for (let r = col + 1; r < 3; r++) {
-        if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+        if (Math.abs(aug[r][col]) > Math.abs(aug[piv][col])) piv = r;
       }
-      const tmp = M[col]; M[col] = M[piv]; M[piv] = tmp;
-      const diag = M[col][col];
-      for (let r = col + 1; r < 3; r++) {
-        const factor = M[r][col] / diag;
-        for (let c = col; c < 4; c++) M[r][c] -= factor * M[col][c];
+      const tmp = aug[col]; aug[col] = aug[piv]; aug[piv] = tmp;
+      const d = aug[col][col];
+      for (let c = 0; c < 7; c++) aug[col][c] /= d;
+      for (let r = 0; r < 3; r++) {
+        if (r === col) continue;
+        const f = aug[r][col];
+        for (let c = 0; c < 7; c++) aug[r][c] -= f * aug[col][c];
       }
     }
-    const x = [0, 0, 0];
-    for (let i = 2; i >= 0; i--) {
-      let sum = M[i][3];
-      for (let j = i + 1; j < 3; j++) sum -= M[i][j] * x[j];
-      x[i] = sum / M[i][i];
-    }
-    return x;
+    const inv = [0, 1, 2].map(i => [aug[i][3], aug[i][4], aug[i][5]]);
+    const x = [aug[0][6], aug[1][6], aug[2][6]];
+    return { x, inv };
   }
 
   function bitLengthBigInt(n) {
-    if (n <= 0n) return 0;
-    return n.toString(2).length;
+    return n <= 0n ? 0 : n.toString(2).length;
   }
 
-  function fmtBigIntGrouped(n) {
+  function fmtBig(n) {
+    return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\\,");
+  }
+
+  function fmtBigPlain(n) {
     return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
-  // 全链路一次性联动计算
   function computePipeline() {
-    // --- F1：单槽 15 维整数化与精确排放 ---
-    const fcInt = BigInt(Math.round(state.fuelQty * 100));          // ×10^2
-    const ncvInt = BigInt(Math.round(state.ncv * 1000));            // ×10^3
-    const ofInt = BigInt(Math.round(state.ofVal * 10000));          // ×10^4
-    const genInt = BigInt(Math.round(state.genMWh * 1000));         // ×10^3
+    // --- F1 ---
+    const fcInt = BigInt(Math.round(state.fuelQty * 100));
+    const ncvInt = BigInt(Math.round(state.ncv * 1000));
+    const ofInt = BigInt(Math.round(state.ofVal * 10000));
+    const genInt = BigInt(Math.round(state.genMWh * 1000));
     const cValInt = state.carbonMode === 1
-      ? BigInt(Math.round(state.cAr * 10000))                       // ×10^4 (实测 tC/t)
-      : BigInt(Math.round(state.ccDefault * 1000));                 // ×10^3 (缺省 tC/TJ)
+      ? BigInt(Math.round(state.cAr * 10000))
+      : BigInt(Math.round(state.ccDefault * 1000));
 
-    const zC = state.carbonMode === 1
-      ? 100000n * cValInt
-      : ncvInt * cValInt;
-
-    const S11_0 = 44n * fcInt * ofInt * zC;                         // 精确分子 (< 2^93)
-    const Q11_0 = fcInt * ncvInt;                                   // 热量细单位 (1 GJ = 10^5)
-    const emA1Ton = Number(S11_0) / 12e15;                          // tCO2
-    const emA1Mt = emA1Ton / 1e6;                                   // MtCO2
-    const heatGJ = Number(Q11_0) / 1e5;                             // GJ
-    const heatRate = state.genMWh > 0 ? heatGJ / state.genMWh : 0;  // GJ/MWh
+    const zC = state.carbonMode === 1 ? 100000n * cValInt : ncvInt * cValInt;
+    const S11_0 = 44n * fcInt * ofInt * zC;
+    const Q11_0 = fcInt * ncvInt;
+    const emA1Ton = Number(S11_0) / 12e15;
+    const emA1Mt = emA1Ton / 1e6;
+    const heatGJ = Number(Q11_0) / 1e5;
+    const heatRate = state.genMWh > 0 ? heatGJ / state.genMWh : 0;
     const heatThreshold = (1 - state.alarmTau / 100) * state.heatBaseline;
     const isHeatAlarm = heatRate < heatThreshold;
 
     const slot15 = [
-      { idx: 1, name: "机组 u", val: "1", bits: "20b", hl: false },
-      { idx: 2, name: "月份 t", val: "11", bits: "4b", hl: false },
-      { idx: 3, name: "槽号 s", val: "0", bits: "1b", hl: false },
-      { idx: 4, name: "燃料码 m", val: "1 (煤)", bits: "4b", hl: false },
-      { idx: 5, name: "燃料量 FC'", val: fcInt.toString(), bits: "36b", hl: true },
-      { idx: 6, name: "低位热值 NCV'", val: ncvInt.toString(), bits: "20b", hl: true },
-      { idx: 7, name: "含碳模式 b^C", val: String(state.carbonMode), bits: "1b", hl: true },
-      { idx: 8, name: state.carbonMode === 1 ? "实测碳 C'_ar" : "缺省碳 CC'", val: cValInt.toString(), bits: "17b", hl: true },
-      { idx: 9, name: "氧化率 OF'", val: ofInt.toString(), bits: "14b", hl: true },
-      { idx: 10, name: "发电量 E'_发", val: genInt.toString(), bits: "36b", hl: true },
-      { idx: 11, name: "停运位 o", val: state.fuelQty === 0 ? "1" : "0", bits: "1b", hl: false },
-      { idx: 12, name: "报告摘要 h_D[0]", val: state.carbonMode === 1 ? "0x7a319c12" : "0", bits: "64b", hl: false },
-      { idx: 13, name: "报告摘要 h_D[1]", val: state.carbonMode === 1 ? "0x41b02f88" : "0", bits: "64b", hl: false },
-      { idx: 14, name: "报告摘要 h_D[2]", val: state.carbonMode === 1 ? "0x99d401e3" : "0", bits: "64b", hl: false },
-      { idx: 15, name: "报告摘要 h_D[3]", val: state.carbonMode === 1 ? "0x10cf84a5" : "0", bits: "64b", hl: false }
+      { idx: 1, sym: "$u$", desc: "机组号", scale: "无放大", val: "1", bits: "20b", hl: false },
+      { idx: 2, sym: "$t$", desc: "月份", scale: "$[1,12]$", val: "11", bits: "4b", hl: false },
+      { idx: 3, sym: "$s$", desc: "槽号", scale: "$\\{0,1\\}$", val: "0", bits: "1b", hl: false },
+      { idx: 4, sym: "$m$", desc: "燃料码", scale: "1=煤", val: "1", bits: "4b", hl: false },
+      { idx: 5, sym: "$\\FC'$", desc: "燃料量", scale: "$\\times 10^2\\,\\mathrm{t}$", val: fcInt.toString(), bits: "36b", hl: true },
+      { idx: 6, sym: "$\\NCV'$", desc: "低位热值", scale: "$\\times 10^3\\,\\mathrm{GJ/t}$", val: ncvInt.toString(), bits: "20b", hl: true },
+      { idx: 7, sym: "$b^{\\rm C}$", desc: "含碳模式", scale: "$\\{0,1\\}$", val: String(state.carbonMode), bits: "1b", hl: true },
+      { idx: 8, sym: state.carbonMode === 1 ? "$C'_{\\rm ar}$" : "$\\CC'$", desc: state.carbonMode === 1 ? "实测碳" : "缺省碳", scale: state.carbonMode === 1 ? "$\\times 10^4$" : "$\\times 10^3$", val: cValInt.toString(), bits: "17b", hl: true },
+      { idx: 9, sym: "$\\OF'$", desc: "氧化率", scale: "$\\times 10^4$", val: ofInt.toString(), bits: "14b", hl: true },
+      { idx: 10, sym: "$E'_{\\text{发}}$", desc: "发电量", scale: "$\\times 10^3\\,\\mathrm{MWh}$", val: genInt.toString(), bits: "36b", hl: true },
+      { idx: 11, sym: "$o$", desc: "停运位", scale: "$\\{0,1\\}$", val: state.fuelQty === 0 ? "1" : "0", bits: "1b", hl: false },
+      { idx: 12, sym: "$h_D[0]$", desc: "报告摘要", scale: "小端64b", val: state.carbonMode === 1 ? "0x7a319c12" : "0", bits: "64b", hl: false },
+      { idx: 13, sym: "$h_D[1]$", desc: "报告摘要", scale: "小端64b", val: state.carbonMode === 1 ? "0x41b02f88" : "0", bits: "64b", hl: false },
+      { idx: 14, sym: "$h_D[2]$", desc: "报告摘要", scale: "小端64b", val: state.carbonMode === 1 ? "0x99d401e3" : "0", bits: "64b", hl: false },
+      { idx: 15, sym: "$h_D[3]$", desc: "报告摘要", scale: "小端64b", val: state.carbonMode === 1 ? "0x10cf84a5" : "0", bits: "64b", hl: false }
     ];
 
-    // --- F2：月度至年度汇总 ---
+    // --- F2（含精确 BigInt 年度分子与半进位取整验证） ---
+    // 79.95688 MtCO2 = 79,956,880 tCO2 -> × 12e15
+    const S_jia_other = 79956880n * 12000000000000000n;
+    const S_jia_yr = S_jia_other + S11_0;
+    const D_em_kg = 12000000000000n; // 12×10^12 (kg 档)
+    const e_jia_kg = (2n * S_jia_yr + D_em_kg) / (2n * D_em_kg);
+    const roundCheckOk = D_em_kg * (2n * e_jia_kg - 1n) <= 2n * S_jia_yr && 2n * S_jia_yr < D_em_kg * (2n * e_jia_kg + 1n);
+
     const emJiaMt = state.emJiaOther + emA1Mt;
     const emYiMt = state.emYi;
     const emBingMt = state.emBing;
     const emTotalMt = emJiaMt + emYiMt + emBingMt;
 
-    // --- F3：双签结算净额互补 ---
+    // --- F3 ---
     const pairs = [
       { a: "甲", b: "乙", qAB: state.qJiaToYi, qBA: state.qYiToJia },
       { a: "乙", b: "丙", qAB: state.qYiToBing, qBA: state.qBingToYi },
@@ -103,31 +112,36 @@ window.VC.PLAINTEXT = (function () {
       return Object.assign({}, p, { fAB, fBA, compProd: fAB * fBA });
     });
 
-    // 3×3 受电矩阵 N[recv][send]（单位 TWh）
-    // 0=甲, 1=乙, 2=丙
     const N = [
-      [0, pairs[0].fBA, pairs[2].fAB], // 甲从乙、丙受入
-      [pairs[0].fAB, 0, pairs[1].fBA], // 乙从甲、丙受入
-      [pairs[2].fBA, pairs[1].fAB, 0]  // 丙从甲、乙受入
+      [0, pairs[0].fBA, pairs[2].fAB],
+      [pairs[0].fAB, 0, pairs[1].fBA],
+      [pairs[2].fBA, pairs[1].fAB, 0]
     ];
     const E = [state.genJia, state.genYi, state.genBing];
     const D = [0, 1, 2].map(i => E[i] + N[i][0] + N[i][1] + N[i][2]);
-    const margins = [0, 1, 2].map(i => D[i] - (N[i][0] + N[i][1] + N[i][2])); // = E[i] > 0
+    const margins = [0, 1, 2].map(i => D[i] - (N[i][0] + N[i][1] + N[i][2]));
+    const rhoExt = [0, 1, 2].map(i => 1 - margins[i] / D[i]); // 外省来电占比 ρ_p
 
-    // --- F4：联立方程 A x = c ---
+    // --- F4 ---
     const A = [
       [D[0], -N[0][1], -N[0][2]],
       [-N[1][0], D[1], -N[1][2]],
       [-N[2][0], -N[2][1], D[2]]
     ];
     const cVec = [emJiaMt, emYiMt, emBingMt];
-    const xHat = solve3x3(A, cVec);
+    const { x: xHat, inv: Ainv } = solveAndInvert3x3(A, cVec);
+    // 计算实际残差 ψ = A x̂ - c
+    const psi = [0, 1, 2].map(i => (A[i][0] * xHat[0] + A[i][1] * xHat[1] + A[i][2] * xHat[2]) - cVec[i]);
+    const localIntensities = [0, 1, 2].map(i => cVec[i] / margins[i]);
+    const Lbound = Math.min(...localIntensities);
+    const Ubound = Math.max(...localIntensities);
+    const maxPerturb = rhoExt.map(r => r * (Ubound - Lbound));
 
-    // --- F5：误差界与四位舍入 ---
+    // --- F5 ---
     const tierCfg = {
-      baseline8: { name: "对照档（8 位）", Tp: 1e-6, Tr: 1e-7, uEm: "kg", pFail: "约 46%" },
-      default:   { name: "默认档（12 位）", Tp: 1e-10, Tr: 1e-11, uEm: "kg", pFail: "约 6.1×10⁻⁵" },
-      high15:    { name: "高精度档（15 位）", Tp: 1e-13, Tr: 1e-14, uEm: "g", pFail: "约 6.1×10⁻⁸" }
+      baseline8: { name: "对照档（8 位小数）", Tp: 1e-6, Tr: 1e-7, uEm: "10^{-9}\\,\\mathrm{Mt}", gamma: 1e-9, pFail: "约 46%" },
+      default:   { name: "默认档（12 位小数）", Tp: 1e-10, Tr: 1e-11, uEm: "10^{-9}\\,\\mathrm{Mt}", gamma: 1e-12, pFail: "约 $6.1\\times 10^{-5}$" },
+      high15:    { name: "高精度档（15 位小数）", Tp: 1e-13, Tr: 1e-14, uEm: "10^{-12}\\,\\mathrm{Mt}", gamma: 1e-15, pFail: "约 $6.1\\times 10^{-8}$" }
     }[state.tier];
 
     const delta = 0.00005;
@@ -139,14 +153,24 @@ window.VC.PLAINTEXT = (function () {
       const cellLo = f4 - delta;
       const cellHi = f4 + delta;
       const locked = lo >= cellLo && hi < cellHi;
-      const distLo = val - cellLo;
-      const distHi = cellHi - val;
-      const minDist = Math.min(distLo, distHi);
-      return { name: provNames[i], xHat: val, f4, lo, hi, cellLo, cellHi, locked, minDist };
+      const minDist = Math.min(val - cellLo, cellHi - val);
+      const budgetTs = tierCfg.Tp * margins[i];
+      return { name: provNames[i], xHat: val, f4, lo, hi, cellLo, cellHi, locked, minDist, s_j: margins[i], psi_j: psi[i], budgetTs };
     });
 
-    // --- F6：统计披露敏感判定与保护宽度 ---
-    // 假设该分组格总排放 200,000 tCO2（含 A 厂及同组其余机组）
+    // 三类全国因子精确整数交叉相乘（2021 官方口径校验示例）
+    const nationalFactors = [
+      { sym: "$\\EF_n$", label: "全国电力平均", N: 4752000000n, D: 8534482758n, f4: "0.5568", e: 5568n },
+      { sym: "$\\EF_{\\rm residual}$", label: "扣除非化石交易", N: 4752000000n, D: 7997307304n, f4: "0.5942", e: 5942n },
+      { sym: "$\\EF_{\\rm fossil}$", label: "化石能源电力", N: 4752000000n, D: 5639686684n, f4: "0.8426", e: 8426n }
+    ].map(nf => {
+      const lhs = (2n * nf.e - 1n) * nf.D;
+      const mid = 20000n * nf.N;
+      const rhs = (2n * nf.e + 1n) * nf.D;
+      return Object.assign({}, nf, { ok: lhs <= mid && mid < rhs, lhs, mid, rhs });
+    });
+
+    // --- F6 ---
     const cellTotalE = Math.round(emA1Ton / (state.sdcTop1Share / 100));
     const y1 = Math.round(cellTotalE * (state.sdcTop1Share / 100));
     const restShare = Math.max(0, 100 - state.sdcTop1Share);
@@ -162,11 +186,9 @@ window.VC.PLAINTEXT = (function () {
     const wRel = Math.ceil((state.sdcEtaRel * cellTotalE) / 100);
     const widthReq = Math.max(wProt, wRel);
 
-    // 模拟联合已发布省级因子前后的替代表可行半宽
-    // 忽略省级因子时：攻击者只能按边际和猜，看起来可行宽大；但真实联合省级因子后会夹逼可行范围
     const naiveHalfSpan = Math.round(cellTotalE * 0.24);
     const factorClampedSpan = state.sdcNUnits <= 7 && state.sdcNMin >= 10
-      ? Math.round(cellTotalE * 0.022) // 复现海南 7 家单位夹逼至 ±2.2%
+      ? Math.round(cellTotalE * 0.022)
       : Math.round(cellTotalE * 0.145);
     const effectiveSpan = state.sdcIncludeFactor ? factorClampedSpan : naiveHalfSpan;
     const twinTablePass = !isSensitive || (effectiveSpan >= widthReq);
@@ -174,9 +196,9 @@ window.VC.PLAINTEXT = (function () {
     return {
       fcInt, ncvInt, ofInt, genInt, cValInt, zC, S11_0, Q11_0,
       emA1Ton, emA1Mt, heatGJ, heatRate, heatThreshold, isHeatAlarm, slot15,
-      emJiaMt, emYiMt, emBingMt, emTotalMt,
-      pairs, N, E, D, margins, A, cVec, xHat,
-      tierCfg, rounding,
+      S_jia_yr, D_em_kg, e_jia_kg, roundCheckOk, emJiaMt, emYiMt, emBingMt, emTotalMt,
+      pairs, N, E, D, margins, rhoExt, A, Ainv, cVec, xHat, psi, Lbound, Ubound, maxPerturb,
+      tierCfg, rounding, nationalFactors,
       cellTotalE, y1, y2, yRest, trigN, trigDom, trigProt, isSensitive,
       wProt, wRel, widthReq, naiveHalfSpan, factorClampedSpan, effectiveSpan, twinTablePass
     };
@@ -184,13 +206,13 @@ window.VC.PLAINTEXT = (function () {
 
   function renderRail(res) {
     const stages = [
-      { id: "F1", code: "F₁", zk: "M1–M4", name: "单槽校验与排放", val: `${res.emA1Ton.toFixed(0)} tCO₂` },
-      { id: "F2", code: "F₂", zk: "M5–M6, A1–A2", name: "月度至年度汇总", val: `甲省 ${res.emJiaMt.toFixed(3)} Mt` },
-      { id: "F3", code: "F₃", zk: "A3–A4", name: "双签结算与净送电", val: `D=[${res.D.join(",")}] TWh` },
-      { id: "F4", code: "F₄", zk: "A5 (构造)", name: "联立方程求解", val: `x̂甲=${res.xHat[0].toFixed(6)}` },
-      { id: "F5", code: "F₅", zk: "A5–A7", name: "误差界与四位舍入", val: res.rounding[0].locked ? `锁定 ${res.rounding[0].f4.toFixed(4)}` : "⚠ 甲省跨界" },
-      { id: "F6", code: "F₆", zk: "D1–D5", name: "统计披露防逆推", val: res.twinTablePass ? (res.isSensitive ? "抑制且过宽检" : "非敏可直接公开") : "⛔ 触发拒发" },
-      { id: "Faud", code: "Fₐᵤd", zk: "S1–S3", name: "支线：热耗与抽检", val: res.isHeatAlarm ? `⚠ 热耗 ${res.heatRate.toFixed(2)} 报警` : `正常 ${res.heatRate.toFixed(2)} GJ/MWh`, audit: true }
+      { id: "F1", code: "$F_1$", zk: "M1–M4", name: "单槽校验与排放", val: `${res.emA1Ton.toFixed(0)} tCO₂` },
+      { id: "F2", code: "$F_2$", zk: "M5–M6, A1–A2", name: "月度至年度汇总", val: `Em甲=${res.emJiaMt.toFixed(3)} Mt` },
+      { id: "F3", code: "$F_3$", zk: "A3–A4", name: "双签结算与净送电", val: `D=[${res.D.join(",")}]` },
+      { id: "F4", code: "$F_4$", zk: "A5 (构造)", name: "M-矩阵联立求解", val: `x̂甲=${res.xHat[0].toFixed(6)}` },
+      { id: "F5", code: "$F_5$", zk: "A5–A7", name: "残差界与四位舍入", val: res.rounding[0].locked ? `锁定 ${res.rounding[0].f4.toFixed(4)}` : "⚠ 甲省跨界" },
+      { id: "F6", code: "$F_6$", zk: "D1–D5", name: "统计披露防逆推", val: res.twinTablePass ? (res.isSensitive ? "抑制且过宽检" : "非敏可直接公开") : "⛔ 触发拒发" },
+      { id: "Faud", code: "$F_{\\rm aud}$", zk: "S1–S3", name: "支线：热耗与抽检", val: res.isHeatAlarm ? `⚠ 热耗 ${res.heatRate.toFixed(2)} 报警` : `正常 ${res.heatRate.toFixed(2)}`, audit: true }
     ];
 
     const rail = document.getElementById("pt-pipeline-rail");
@@ -204,12 +226,10 @@ window.VC.PLAINTEXT = (function () {
         <div class="rail-val">${s.val}</div>
       </button>
     `).join("");
+    typeset(rail);
 
     rail.querySelectorAll(".rail-card").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.activeStage = btn.dataset.stage;
-        renderAll();
-      });
+      btn.addEventListener("click", () => { state.activeStage = btn.dataset.stage; renderAll(); });
     });
   }
 
@@ -219,44 +239,44 @@ window.VC.PLAINTEXT = (function () {
       <div class="control-group">
         <div class="control-group-title">① A 厂 1 号机组（11 月，甲省）</div>
         <div class="slider-item">
-          <div class="slider-head"><span>发电用煤量 FC</span><span class="slider-val">${state.fuelQty.toLocaleString()} t</span></div>
+          <div class="slider-head"><span>发电用煤量 $\\FC$</span><span class="slider-val">${state.fuelQty.toLocaleString()} t</span></div>
           <input type="range" id="sl-fc" min="5000" max="40000" step="500" value="${state.fuelQty}" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span>低位热值 NCV</span><span class="slider-val">${state.ncv.toFixed(2)} GJ/t</span></div>
+          <div class="slider-head"><span>低位热值 $\\NCV$</span><span class="slider-val">${state.ncv.toFixed(2)} GJ/t</span></div>
           <input type="range" id="sl-ncv" min="15" max="28" step="0.25" value="${state.ncv}" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span>发电量 E_发</span><span class="slider-val">${state.genMWh.toLocaleString()} MWh</span></div>
+          <div class="slider-head"><span>发电量 $E_{\\text{发}}$</span><span class="slider-val">${state.genMWh.toLocaleString()} MWh</span></div>
           <input type="range" id="sl-gen" min="25000" max="80000" step="1000" value="${state.genMWh}" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span>含碳模式 b^C</span><span class="slider-val">${state.carbonMode === 1 ? "1（实测报告）" : "0（规范缺省）"}</span></div>
+          <div class="slider-head"><span>含碳模式 $b^{\\rm C}$</span><span class="slider-val">${state.carbonMode === 1 ? "1（实测）" : "0（缺省）"}</span></div>
           <div class="seg-control">
-            <button class="seg-btn ${state.carbonMode === 1 ? "active" : ""}" data-cmode="1">实测 C_ar=0.60</button>
-            <button class="seg-btn ${state.carbonMode === 0 ? "active" : ""}" data-cmode="0">缺省 CC=33.56</button>
+            <button class="seg-btn ${state.carbonMode === 1 ? "active" : ""}" data-cmode="1">实测 $C_{\\rm ar}=0.60$</button>
+            <button class="seg-btn ${state.carbonMode === 0 ? "active" : ""}" data-cmode="0">缺省 $\\CC=33.56$</button>
           </div>
         </div>
       </div>
 
       <div class="control-group">
-        <div class="control-group-title">② 三省双签跨省送电（TWh）</div>
+        <div class="control-group-title">② 三省双签结算毛额（TWh）</div>
         <div class="slider-item">
-          <div class="slider-head"><span>甲→乙毛额 Q_甲乙（反送 4）</span><span class="slider-val">净 ${res.pairs[0].fAB} TWh</span></div>
+          <div class="slider-head"><span>$Q_{\\text{甲}\\to\\text{乙}}$（反送 4）</span><span class="slider-val">净 ${res.pairs[0].fAB} TWh</span></div>
           <input type="range" id="sl-q12" min="4" max="44" step="1" value="${state.qJiaToYi}" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span>乙→丙毛额 Q_乙丙（反送 2）</span><span class="slider-val">净 ${res.pairs[1].fAB} TWh</span></div>
+          <div class="slider-head"><span>$Q_{\\text{乙}\\to\\text{丙}}$（反送 2）</span><span class="slider-val">净 ${res.pairs[1].fAB} TWh</span></div>
           <input type="range" id="sl-q23" min="2" max="28" step="1" value="${state.qYiToBing}" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span>丙→甲毛额 Q_丙甲（反送 2）</span><span class="slider-val">净 ${res.pairs[2].fAB} TWh</span></div>
+          <div class="slider-head"><span>$Q_{\\text{丙}\\to\\text{甲}}$（反送 2）</span><span class="slider-val">净 ${res.pairs[2].fAB} TWh</span></div>
           <input type="range" id="sl-q31" min="2" max="22" step="1" value="${state.qBingToJia}" />
         </div>
       </div>
 
       <div class="control-group">
-        <div class="control-group-title">③ F5 误差精度档位（切换看舍入跨界）</div>
+        <div class="control-group-title">③ $F_5$ 精度档位（切换验跨界）</div>
         <div class="seg-control seg-3">
           <button class="seg-btn ${state.tier === "baseline8" ? "active" : ""}" data-tier="baseline8">8位对照</button>
           <button class="seg-btn ${state.tier === "default" ? "active" : ""}" data-tier="default">12位默认</button>
@@ -265,30 +285,27 @@ window.VC.PLAINTEXT = (function () {
       </div>
 
       <div class="control-group">
-        <div class="control-group-title">④ F6 统计披露参数</div>
+        <div class="control-group-title">④ $F_6$ 统计披露参数</div>
         <div class="slider-item">
-          <div class="slider-head"><span>头号电厂占比 y₁/Y</span><span class="slider-val">${state.sdcTop1Share}%</span></div>
+          <div class="slider-head"><span>头企占比 $y_1/Y$</span><span class="slider-val">${state.sdcTop1Share}%</span></div>
           <input type="range" id="sl-top1" min="30" max="88" step="2" value="${state.sdcTop1Share}" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span>格内贡献机组数 N_c</span><span class="slider-val">${state.sdcNUnits} 家（门槛 ${state.sdcNMin}）</span></div>
+          <div class="slider-head"><span>贡献槽数 $N_c$（门槛 ${state.sdcNMin}）</span><span class="slider-val">${state.sdcNUnits} 家</span></div>
           <input type="range" id="sl-nunits" min="2" max="12" step="1" value="${state.sdcNUnits}" />
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
           <button class="role-chip ${state.sdcIncludeFactor ? "active" : ""}" id="btn-toggle-sdc-factor">
-            ${state.sdcIncludeFactor ? "✓ 已联合省级因子约束" : "✗ 忽略省级因子约束"}
+            ${state.sdcIncludeFactor ? "✓ 联合省级因子约束" : "✗ 忽略省级因子约束"}
           </button>
           <button class="role-chip" id="btn-hainan-preset">海南 7 企拒发示例</button>
         </div>
       </div>
     `;
+    typeset(el);
 
-    // 绑定滑块
-    const bindSlider = (id, key, parseFn) => {
-      document.getElementById(id).addEventListener("input", (e) => {
-        state[key] = parseFn(e.target.value);
-        renderAll();
-      });
+    const bindSlider = (id, key, fn) => {
+      document.getElementById(id).addEventListener("input", e => { state[key] = fn(e.target.value); renderAll(); });
     };
     bindSlider("sl-fc", "fuelQty", Number);
     bindSlider("sl-ncv", "ncv", Number);
@@ -300,33 +317,16 @@ window.VC.PLAINTEXT = (function () {
     bindSlider("sl-nunits", "sdcNUnits", Number);
 
     el.querySelectorAll("[data-cmode]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.carbonMode = Number(btn.dataset.cmode);
-        renderAll();
-      });
+      btn.addEventListener("click", () => { state.carbonMode = Number(btn.dataset.cmode); renderAll(); });
     });
-
     el.querySelectorAll("[data-tier]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.tier = btn.dataset.tier;
-        state.activeStage = "F5";
-        renderAll();
-      });
+      btn.addEventListener("click", () => { state.tier = btn.dataset.tier; state.activeStage = "F5"; renderAll(); });
     });
-
     document.getElementById("btn-toggle-sdc-factor").addEventListener("click", () => {
-      state.sdcIncludeFactor = !state.sdcIncludeFactor;
-      state.activeStage = "F6";
-      renderAll();
+      state.sdcIncludeFactor = !state.sdcIncludeFactor; state.activeStage = "F6"; renderAll();
     });
-
     document.getElementById("btn-hainan-preset").addEventListener("click", () => {
-      state.sdcNUnits = 7;
-      state.sdcNMin = 10;
-      state.sdcTop1Share = 48;
-      state.sdcIncludeFactor = true;
-      state.activeStage = "F6";
-      renderAll();
+      state.sdcNUnits = 7; state.sdcNMin = 10; state.sdcTop1Share = 48; state.sdcIncludeFactor = true; state.activeStage = "F6"; renderAll();
     });
   }
 
@@ -336,297 +336,235 @@ window.VC.PLAINTEXT = (function () {
 
     if (st === "F1") {
       const bitsS = bitLengthBigInt(res.S11_0);
+      const eqCarbon = state.carbonMode === 1
+        ? `z^{\\rm C}_{11,0} = 10^5 \\cdot C'_{\\rm ar} = 10^5 \\times ${fmtBig(res.cValInt)} = ${fmtBig(res.zC)}`
+        : `z^{\\rm C}_{11,0} = \\NCV' \\cdot \\CC' = ${fmtBig(res.ncvInt)} \\times ${fmtBig(res.cValInt)} = ${fmtBig(res.zC)}`;
+      const eqSlot = `S_{11,0} = 44\\,\\FC'\\,\\OF'\\,z^{\\rm C}_{11,0} = 44 \\times ${fmtBig(res.fcInt)} \\times ${fmtBig(res.ofInt)} \\times ${fmtBig(res.zC)} = ${fmtBig(res.S11_0)}`;
+
       el.innerHTML = `
-        <h3 class="section-heading">F₁：单槽规则校验、15 维定点整数化与排放分子计算</h3>
-        <p class="section-desc">发电企业提交的原始台账统一编码为 15 维非负整数向量 <span class="math"><b>z</b><sub>11,0</sub></span>，既是 Pedersen 向量承诺的输入，也是全链路明文计算的唯一起点。</p>
+        <h3 class="section-heading">$F_1$：单槽规则校验、15 维定点整数化与排放精确分子</h3>
+        <p class="section-desc">将官方宏观公式 $\\Em_p = \\sum_m \\FC_{m,p}\\cdot\\NCV_m\\cdot\\CC_m\\cdot\\OF_m\\cdot\\frac{44}{12\\times 1000}$ 精确离散化至逐机组、逐月、逐燃料槽的 15 维非负整数向量 $\\slotfields_{t,i}\\in\\mathbb Z_{\\ge 0}^{15}$：</p>
 
         <div class="slot-grid">
           ${res.slot15.map(c => `
             <div class="slot-cell ${c.hl ? "highlight" : ""}">
-              <div class="slot-idx"><span>z[${c.idx}]</span><span>${c.bits}</span></div>
-              <div class="slot-name">${c.name}</div>
+              <div class="slot-idx"><span>$z_{${c.idx}}$</span><span>${c.bits}</span></div>
+              <div class="slot-name">${c.sym} ${c.desc}</div>
               <div class="slot-num">${c.val}</div>
+              <div class="slot-scale">${c.scale}</div>
             </div>
           `).join("")}
         </div>
 
         <div class="formula-box">
-          <div class="eq-line">
-            <span>
-              <span class="math">z<sup>C</sup><sub>11,0</sub></span> =
-              ${state.carbonMode === 1
-                ? `10<sup>5</sup> × ${res.cValInt} = <b>${fmtBigIntGrouped(res.zC)}</b>`
-                : `${res.ncvInt} × ${res.cValInt} = <b>${fmtBigIntGrouped(res.zC)}</b>`}
-            </span>
-            <span class="eq-tag">式 (2) 统一含碳整数 = 10⁹ c_f</span>
-          </div>
-          <div class="eq-line" style="margin-top:6px;">
-            <span>
-              <span class="math">S<sub>11,0</sub></span> = 44 × ${res.fcInt} × ${res.ofInt} × ${res.zC} =
-              <b>${fmtBigIntGrouped(res.S11_0)}</b>
-            </span>
-            <span class="eq-tag">式 (3) 实际位宽 ${bitsS} bit &lt; 93 bit ≪ 254 bit</span>
-          </div>
+          <div class="eq-header"><span>精确整数化实时演算（零浮点误差）</span><span class="eq-tag">式 (2)–(3) · 实际位宽 ${bitsS} bit &lt; 93 bit ≪ 254 bit</span></div>
+          ${tex(eqCarbon, true)}
+          ${tex(eqSlot, true)}
+          ${tex(`\\Em_{11,0} = \\frac{S_{11,0}}{12\\times 10^{15}} = ${res.emA1Ton.toFixed(2)}\\,\\mathrm{tCO_2},\\qquad Q'_{11,0} = \\FC'\\cdot\\NCV' = ${fmtBig(res.Q11_0)}\\;(${res.heatGJ.toLocaleString()}\\,\\mathrm{GJ})`, true)}
+        </div>
+
+        <div class="theorem-box">
+          <div class="theorem-title"><span>域算术无溢出上界证明</span><span class="tag-badge tag-public">约 254 位椭圆曲线标量域 $\\mathbb F_{q_{\\mathbb G}}$</span></div>
+          由各坐标位宽约束 $\\FC'<2^{36},\\ \\OF'<2^{14},\\ z^{\\rm C}<\\max(2^{20}\\cdot 2^{17},\\,10^5\\cdot 2^{17})=2^{37}$ 及 $44<2^6$，得单槽精确上界：
+          ${tex(`S_{t,i} = 44\\,\\FC'_{t,i}\\,\\OF'_{t,i}\\,z^{\\rm C}_{t,i} < 2^6\\cdot 2^{36}\\cdot 2^{14}\\cdot 2^{37} = 2^{93} \\ll q_{\\mathbb G} \\approx 2^{254}`, true)}
+          故电路内仅需两次原生标量乘法即可精确计算 $S_{t,i}$，无需低位宽域的多肢拆分与进位约束。
         </div>
 
         <div class="kpi-row">
           <div class="kpi-box kpi-ok">
-            <div class="kpi-label">单槽精确排放 Em₁₁,₀</div>
+            <div class="kpi-label">单槽精确排放 $\\Em_{11,0}$</div>
             <div class="kpi-value">${res.emA1Ton.toLocaleString(undefined, { maximumFractionDigits: 2 })} tCO₂</div>
-            <div class="kpi-sub">= S₁₁,₀ / (12×10¹⁵)，占甲省 ${res.emA1Mt.toFixed(5)} Mt</div>
+            <div class="kpi-sub">占甲省年度 ${res.emA1Mt.toFixed(5)} MtCO₂</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">投入热量 Q_heat</div>
+            <div class="kpi-label">投入热量 $Q_{\\rm heat}$</div>
             <div class="kpi-value">${res.heatGJ.toLocaleString(undefined, { maximumFractionDigits: 0 })} GJ</div>
-            <div class="kpi-sub">细单位 Q' = ${fmtBigIntGrouped(res.Q11_0)}</div>
+            <div class="kpi-sub">1 GJ = $10^5$ 细单位</div>
           </div>
           <div class="kpi-box ${res.isHeatAlarm ? "kpi-bad" : "kpi-ok"}">
-            <div class="kpi-label">供电热耗 h = Q / E_发</div>
+            <div class="kpi-label">供电热耗 $h = Q_{\\rm heat}/E_{\\text{发}}$</div>
             <div class="kpi-value">${res.heatRate.toFixed(2)} GJ/MWh</div>
-            <div class="kpi-sub">${res.isHeatAlarm ? `低于门槛 ${res.heatThreshold.toFixed(2)}，触发 F_aud 报警` : `正常（高于门槛 ${res.heatThreshold.toFixed(2)}）`}</div>
+            <div class="kpi-sub">${res.isHeatAlarm ? `低于报警线 ${res.heatThreshold.toFixed(2)}，触发 $F_{\\rm aud}$` : `正常（高于 ${res.heatThreshold.toFixed(2)}）`}</div>
           </div>
         </div>
       `;
+      typeset(el);
       return;
     }
 
     if (st === "F2") {
       el.innerHTML = `
-        <h3 class="section-heading">F₂：月度至年度 31 地区排放与披露分组向量汇总</h3>
-        <p class="section-desc">先按 31 个空间节点（内蒙古拆为蒙东、蒙西）逐月累加精确排放分子 <span class="math">S<sub>t,a</sub></span>，再跨 12 个月直接线性求和后统一取整，避免逐月舍入累积误差。</p>
+        <h3 class="section-heading">$F_2$：31 节点月度至年度精确累加、同态汇总与半进位取整</h3>
+        <p class="section-desc">按空间映射 $\\rho:\\{1,\\dots,31\\}\\to\\{1,\\dots,7\\}$（蒙西$\\to$华北、蒙东$\\to$东北）与 $\\mu:\\{1,\\dots,31\\}\\to\\{1,\\dots,30\\}$（蒙东/蒙西合为内蒙古），全年 12 期线性相加后再统一取整，避免逐月舍入累积偏差。</p>
 
         <div class="formula-box">
-          <div class="eq-line">
-            <span><span class="math">S<sub>t,a</sub> = Σ<sub>i∈Iₐ</sub> S<sub>t,i</sub></span> ， <span class="math">S<sub>a</sub><sup>yr</sup> = Σ<sub>t=1..12</sub> S<sub>t,a</sub> &lt; 2<sup>109</sup></span></span>
-            <span class="eq-tag">先跨月精确求和，最后统一半进位取整</span>
-          </div>
-          <div class="eq-line" style="margin-top:6px;">
-            <span><span class="math">D<sub>Em</sub>(2e − 1) ≤ 2 S<sup>yr</sup> &lt; D<sub>Em</sub>(2e + 1)</span> （默认 kg 档取 <span class="math">D<sub>Em</sub> = 12×10¹²</span>）</span>
-            <span class="eq-tag">纯整数取整不等式</span>
+          <div class="eq-header"><span>月度累加 → 跨月加法同态 → 年度半进位取整</span><span class="eq-tag">$12\\times 4\\,450=53\\,400<2^{16}\\Rightarrow S_a^{\\rm yr}<2^{109}$</span></div>
+          ${tex(`S_{t,a} = \\sum_{i\\in\\mathcal I_a} S_{t,i}\\;(a=1,\\dots,31),\\qquad S_a^{\\rm yr} = \\sum_{t=1}^{12} S_{t,a} < 2^{109} \\ll q_{\\mathbb G}`, true)}
+          ${tex(`H_{\\rm yr} = \\sum_{t=1}^{12} H_t = \\pedcommit\\!\\Bigl(\\sum_{t=1}^{12}\\mathbf S_t;\\,\\sum_{t=1}^{12}\\beta_t^{\\rm area}\\Bigr),\\qquad C_{\\rm grp} = \\sum_{t=1}^{12} H_t^{\\rm grp} = \\pedcommit\\!\\Bigl(\\sum_{t=1}^{12}\\mathbf V_t;\\,\\sum_{t=1}^{12}\\beta_t^{\\rm mgrp}\\Bigr)`, true)}
+        </div>
+
+        <div class="theorem-box">
+          <div class="theorem-title"><span>甲省年度半进位取整实时验证（默认 kg 档 $D_{\\rm Em}=12\\times 10^{12}$）</span><span class="tag-badge tag-proof">${res.roundCheckOk ? "✓ 整数不等式成立" : "✗ 失败"}</span></div>
+          验证 $D_{\\rm Em}(2e-1) \\le 2S_{\\text{甲}}^{\\rm yr} < D_{\\rm Em}(2e+1)$，当前实时计算：
+          ${tex(`S_{\\text{甲}}^{\\rm yr} = ${fmtBig(res.S_jia_yr)},\\qquad e_{\\text{甲}} = \\left\\lfloor \\frac{S_{\\text{甲}}^{\\rm yr}}{12\\times 10^{12}} + \\frac{1}{2}\\right\\rfloor = ${fmtBig(res.e_jia_kg)}\\,\\mathrm{kgCO_2} = ${res.emJiaMt.toFixed(5)}\\,\\mathrm{MtCO_2}`, true)}
+          <div class="proof-sketch">
+            <strong>披露分组向量 $\\mathbf V_t$ 维度明细：</strong>包含 $2n = 8\\,900$ 个逐槽 $(Q'_{t,i}, \\FC'_{t,i})$（用于年度 $p\\%$ 支配规则提取 $y_1, y_2, N_c$）及约 $323$ 个分组排放和 $\\sum_{g(i)=g} S_{t,i}$，总维数约 $9\\,223$，经跨月群加得 $C_{\\rm grp}$ 后由披露电路 $\\Pi^{\\rm rel}$ 一次性打开。
           </div>
         </div>
 
         <table class="data-table">
           <thead>
-            <tr>
-              <th>汇入去向</th>
-              <th>当前联动数值</th>
-              <th>数据流向与下一阶段消费者</th>
-            </tr>
+            <tr><th>汇总量</th><th>当前实时值</th><th>下游去向与电路绑定</th></tr>
           </thead>
           <tbody>
-            <tr>
-              <td><strong>A 厂 1 号 · 11 月贡献</strong></td>
-              <td><code>${res.emA1Mt.toFixed(5)} MtCO₂</code></td>
-              <td>累加进甲省 11 月承诺 <span class="math">H<sub>11</sub></span> 与月度分组承诺 <span class="math">H<sub>11</sub><sup>grp</sup></span></td>
-            </tr>
-            <tr>
-              <td><strong>甲省全年火电排放 Em_甲</strong></td>
-              <td><code>${res.emJiaMt.toFixed(5)} MtCO₂</code></td>
-              <td>跨 12 期同态群加 <span class="math">H<sub>yr</sub> = Σ H<sub>t</sub></span> 后送入 <strong>F₄ 方程右端 c₁</strong></td>
-            </tr>
-            <tr>
-              <td><strong>乙省 / 丙省全年排放</strong></td>
-              <td><code>${res.emYiMt.toFixed(2)} / ${res.emBingMt.toFixed(2)} MtCO₂</code></td>
-              <td>分别送入 <strong>F₄ 方程右端 c₂, c₃</strong></td>
-            </tr>
-            <tr>
-              <td><strong>年度披露分组向量 V_yr</strong></td>
-              <td><code>(Q'_i, FC'_i) 与 Σ S_g</code></td>
-              <td>经公开群加 <span class="math">C<sub>grp</sub> = Σ H<sub>t</sub><sup>grp</sup></span> 跳过年度电路打开，直交 <strong>F₆ 披露电路 Π<sup>rel</sup></strong></td>
-            </tr>
+            <tr><td>A 厂 1 号 · 11 月 $S_{11,0}$</td><td><code>${res.emA1Mt.toFixed(5)} MtCO₂</code></td><td>进入甲省 $H_{11}$ 与分组承诺 $H_{11}^{\\rm grp}$</td></tr>
+            <tr><td>甲省全年 $\\Em_{\\text{甲}}^{\\rm yr}$</td><td><code>${res.emJiaMt.toFixed(5)} MtCO₂</code></td><td>送入 $F_4$ 联立方程右端 $c_1$（A2 一次性打开 $H_{\\rm yr}$）</td></tr>
+            <tr><td>乙省 / 丙省全年排放</td><td><code>${res.emYiMt.toFixed(2)} / ${res.emBingMt.toFixed(2)} MtCO₂</code></td><td>分别送入 $F_4$ 联立方程右端 $c_2, c_3$</td></tr>
           </tbody>
         </table>
-
-        <div class="kpi-row">
-          <div class="kpi-box">
-            <div class="kpi-label">甲省年度排放 Em_甲</div>
-            <div class="kpi-value">${res.emJiaMt.toFixed(5)} Mt</div>
-            <div class="kpi-sub">其余机组 79.95688 + A 厂 ${res.emA1Mt.toFixed(5)}</div>
-          </div>
-          <div class="kpi-box kpi-ok">
-            <div class="kpi-label">跨月同态特性</div>
-            <div class="kpi-value">12 期直接群加</div>
-            <div class="kpi-sub">H_yr = Σ H_t，C_grp = Σ H_t^grp</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-label">三省合计直接排放</div>
-            <div class="kpi-value">${res.emTotalMt.toFixed(3)} Mt</div>
-            <div class="kpi-sub">全国 31 节点同步算得 Em_n</div>
-          </div>
-        </div>
       `;
+      typeset(el);
       return;
     }
 
     if (st === "F3") {
       el.innerHTML = `
-        <h3 class="section-heading">F₃：双签结算毛额汇总、净送电互补对账与分母电量</h3>
-        <p class="section-desc">单靠公开年鉴无法唯一锁定省际送电矩阵（如北京因子可被单方压低 0.15）。引入买卖双签结算记录 <span class="math">s<sub>k</sub> = (a<sub>k</sub>, b<sub>k</sub>, t<sub>k</sub>, Q<sub>k</sub>)</span> 后，电网矩阵净额被严格锁死。</p>
+        <h3 class="section-heading">$F_3$：双签结算净额互补对账、空间投影与外电敏感性上界</h3>
+        <p class="section-desc">对全年 $m_{\\rm set}=813$ 条买卖双签记录 $\\mathsf s_k=(a_k,b_k,t_k,Q_k)$ 按节点对汇总单向毛额 $Q_{ab}$，锚定 31 节点送电矩阵 $\\nodeflows$ 并经映射 $\\rho,\\mu$ 投影至 7 区域与 30 省。</p>
 
         <div class="formula-box">
-          <div class="eq-line">
-            <span><span class="math">F<sub>ab</sub> ≥ 0</span> ， <span class="math">F<sub>ab</sub> · F<sub>ba</sub> = 0</span> ， <span class="math">F<sub>ab</sub> − F<sub>ba</sub> = Q<sub>ab</sub> − Q<sub>ba</sub></span></span>
-            <span class="eq-tag">式 (4) 净送电互补与双签一致性</span>
-          </div>
-          <div class="eq-line" style="margin-top:5px;">
-            <span><span class="math">D<sub>p</sub> = E<sub>p</sub> + Σ<sub>q≠p</sub> F<sub>q→p</sub> + Σ<sub>k</sub> E<sup>imp</sup><sub>k,p</sub> + R<sub>p</sub></span></span>
-            <span class="eq-tag">省级核算分母电量（含境外来电与区域缺口）</span>
-          </div>
+          <div class="eq-header"><span>净送电互补约束、年鉴窗口与省级分母构造</span><span class="eq-tag">式 (4) · 对应约束 A3–A4</span></div>
+          ${tex(`F^{\\rm node}_{a\\to b}\\ge 0,\\quad F^{\\rm node}_{a\\to b}\\cdot F^{\\rm node}_{b\\to a}=0,\\quad F^{\\rm node}_{a\\to b}-F^{\\rm node}_{b\\to a}=Q_{ab}-Q_{ba},\\quad (1-\\tau)Y\\le G\\le(1+\\tau)Y`, true)}
+          ${tex(`R_p = \\max\\!\\Bigl(E_p^{\\rm use}-E_p-\\sum_{q\\ne p}F_{q\\to p}-\\sum_k E^{\\imp}_{k,p},\\,0\\Bigr),\\qquad D_p = E_p + \\sum_{q\\ne p}F_{q\\to p} + \\sum_k E^{\\imp}_{k,p} + R_p`, true)}
         </div>
 
         <table class="data-table">
           <thead>
-            <tr>
-              <th>节点对 (a, b)</th>
-              <th>双签正向毛额 Q_ab</th>
-              <th>双签反向毛额 Q_ba</th>
-              <th>净送出 F_ab</th>
-              <th>净反送 F_ba</th>
-              <th>互补检验 F_ab·F_ba</th>
-            </tr>
+            <tr><th>节点对 $(a,b)$</th><th>正向毛额 $Q_{ab}$</th><th>反向毛额 $Q_{ba}$</th><th>净送出 $F_{ab}$</th><th>净反送 $F_{ba}$</th><th>互补积 $F_{ab}F_{ba}$</th></tr>
           </thead>
           <tbody>
             ${res.pairs.map(p => `
               <tr>
-                <td><strong>${p.a}省 ↔ ${p.b}省</strong></td>
+                <td><strong>${p.a}省 $\\leftrightarrow$ ${p.b}省</strong></td>
                 <td>${p.qAB} TWh</td>
                 <td>${p.qBA} TWh</td>
                 <td><code>${p.fAB} TWh</code></td>
                 <td><code>${p.fBA} TWh</code></td>
-                <td><span class="tag-badge tag-proof">= ${p.compProd} ✓</span></td>
+                <td><span class="tag-badge tag-proof">$= ${p.compProd}$ ✓</span></td>
               </tr>
             `).join("")}
           </tbody>
         </table>
 
-        <div class="kpi-row">
-          <div class="kpi-box">
-            <div class="kpi-label">甲省核算分母 D_甲</div>
-            <div class="kpi-value">${res.D[0]} TWh</div>
-            <div class="kpi-sub">本省发电 ${res.E[0]} + 外省净受入 ${res.D[0] - res.E[0]}</div>
+        <div class="theorem-box">
+          <div class="theorem-title"><span>为何必须引入双签结算：外省来电占比 $\\rho_p$ 与理论扰动上界</span><span class="tag-badge tag-public">$|x_p(\\mathbf N)-x_p(\\mathbf N')|\\le \\rho_p(U-L)$</span></div>
+          记各省外电依赖度 $\\rho_p = 1 - s_p/D_p$，在当前三省算例（$L=${res.Lbound.toFixed(3)},\\ U=${res.Ubound.toFixed(3)}$）中：
+          <div class="kpi-row" style="margin:6px 0 0;">
+            <div class="kpi-box"><div class="kpi-label">甲省 $\\rho_{\\text{甲}}$ / 上界</div><div class="kpi-value">${(res.rhoExt[0]*100).toFixed(1)}%</div><div class="kpi-sub">无双签最大可偏 $\\pm ${res.maxPerturb[0].toFixed(4)}$</div></div>
+            <div class="kpi-box"><div class="kpi-label">乙省 $\\rho_{\\text{乙}}$ / 上界</div><div class="kpi-value">${(res.rhoExt[1]*100).toFixed(1)}%</div><div class="kpi-sub">无双签最大可偏 $\\pm ${res.maxPerturb[1].toFixed(4)}$</div></div>
+            <div class="kpi-box"><div class="kpi-label">丙省 $\\rho_{\\text{丙}}$ / 上界</div><div class="kpi-value">${(res.rhoExt[2]*100).toFixed(1)}%</div><div class="kpi-sub">无双签最大可偏 $\\pm ${res.maxPerturb[2].toFixed(4)}$</div></div>
           </div>
-          <div class="kpi-box">
-            <div class="kpi-label">乙省核算分母 D_乙</div>
-            <div class="kpi-value">${res.D[1]} TWh</div>
-            <div class="kpi-sub">本省发电 ${res.E[1]} + 外省净受入 ${res.D[1] - res.E[1]}</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-label">丙省核算分母 D_丙</div>
-            <div class="kpi-value">${res.D[2]} TWh</div>
-            <div class="kpi-sub">本省发电 ${res.E[2]} + 外省净受入 ${res.D[2] - res.E[2]}</div>
-          </div>
+          <div class="proof-sketch">2021 实测：北京外电占比 $\\rho=61.8\\%$（理论上界 $0.447$），仅靠年鉴+直流约束仍可被单方压低 $0.1456\\,\\mathrm{kgCO_2/kWh}$；引入 $\\Lambda=0$ 双签结算约束后，省际矩阵扰动降为 $0$。</div>
         </div>
       `;
+      typeset(el);
       return;
     }
 
     if (st === "F4") {
-      // 动态绘制三省环路 SVG
+      const matTex = `
+        \\begin{pmatrix}
+          ${res.A[0][0]} & ${res.A[0][1]} & ${res.A[0][2]} \\\\
+          ${res.A[1][0]} & ${res.A[1][1]} & ${res.A[1][2]} \\\\
+          ${res.A[2][0]} & ${res.A[2][1]} & ${res.A[2][2]}
+        \\end{pmatrix}
+        \\begin{pmatrix} x_{\\text{甲}} \\\\ x_{\\text{乙}} \\\\ x_{\\text{丙}} \\end{pmatrix}
+        =
+        \\begin{pmatrix} ${res.cVec[0].toFixed(5)} \\\\ ${res.cVec[1].toFixed(2)} \\\\ ${res.cVec[2].toFixed(2)} \\end{pmatrix}
+      `;
+      const invTex = `
+        \\mathbf A^{-1} =
+        \\begin{pmatrix}
+          ${res.Ainv[0][0].toFixed(5)} & ${res.Ainv[0][1].toFixed(5)} & ${res.Ainv[0][2].toFixed(5)} \\\\
+          ${res.Ainv[1][0].toFixed(5)} & ${res.Ainv[1][1].toFixed(5)} & ${res.Ainv[1][2].toFixed(5)} \\\\
+          ${res.Ainv[2][0].toFixed(5)} & ${res.Ainv[2][1].toFixed(5)} & ${res.Ainv[2][2].toFixed(5)}
+        \\end{pmatrix} \\ge \\mathbf 0
+      `;
+
       const loopSvg = `
-        <svg viewBox="0 0 360 225" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;background:#fbfcfe;border:1px solid #e2e9f2;border-radius:8px;">
+        <svg viewBox="0 0 360 222" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;background:#fbfcfe;border:1px solid #e2e9f2;border-radius:8px;">
           <defs>
             <marker id="loop-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M0,1 L9,5 L0,9 z" fill="#004182"></path>
             </marker>
           </defs>
-          <!-- 甲(180,44), 乙(74,174), 丙(286,174) -->
           <path d="M 148 70 Q 95 102 86 144" fill="none" stroke="#004182" stroke-width="2.2" marker-end="url(#loop-arr)"></path>
-          <rect x="44" y="92" width="76" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
-          <text x="82" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#004182">${res.pairs[0].fAB} TWh</text>
+          <rect x="40" y="92" width="78" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
+          <text x="79" y="106" text-anchor="middle" font-size="10.8" font-weight="700" fill="#004182">${res.pairs[0].fAB} TWh</text>
 
-          <path d="M 118 178 Q 180 202 242 178" fill="none" stroke="#004182" stroke-width="2.2" marker-end="url(#loop-arr)"></path>
-          <rect x="142" y="184" width="76" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
-          <text x="180" y="198" text-anchor="middle" font-size="11" font-weight="700" fill="#004182">${res.pairs[1].fAB} TWh</text>
+          <path d="M 118 176 Q 180 200 242 176" fill="none" stroke="#004182" stroke-width="2.2" marker-end="url(#loop-arr)"></path>
+          <rect x="141" y="182" width="78" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
+          <text x="180" y="196" text-anchor="middle" font-size="10.8" font-weight="700" fill="#004182">${res.pairs[1].fAB} TWh</text>
 
           <path d="M 274 144 Q 265 102 212 70" fill="none" stroke="#004182" stroke-width="2.2" marker-end="url(#loop-arr)"></path>
-          <rect x="240" y="92" width="76" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
-          <text x="278" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#004182">${res.pairs[2].fAB} TWh</text>
+          <rect x="242" y="92" width="78" height="20" rx="10" fill="#edf3fa" stroke="#004182" stroke-width="1"></rect>
+          <text x="281" y="106" text-anchor="middle" font-size="10.8" font-weight="700" fill="#004182">${res.pairs[2].fAB} TWh</text>
 
-          <!-- 三省节点 -->
-          <rect x="128" y="16" width="104" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
-          <text x="180" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#004182">甲省 (E=100)</text>
-          <text x="180" y="53" text-anchor="middle" font-size="10.5" fill="#af2125" font-weight="700">x̂ = ${res.xHat[0].toFixed(6)}</text>
+          <rect x="124" y="14" width="112" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
+          <text x="180" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#004182">甲省 (${svgLabel("s_{1}")}=${res.margins[0]})</text>
+          <text x="180" y="52" text-anchor="middle" font-size="10.5" fill="#af2125" font-weight="700">x̂ = ${res.xHat[0].toFixed(6)}</text>
 
-          <rect x="22" y="146" width="104" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
-          <text x="74" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#004182">乙省 (E=50)</text>
-          <text x="74" y="183" text-anchor="middle" font-size="10.5" fill="#117a53" font-weight="700">x̂ = ${res.xHat[1].toFixed(6)}</text>
+          <rect x="18" y="146" width="112" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
+          <text x="74" y="166" text-anchor="middle" font-size="12.5" font-weight="700" fill="#004182">乙省 (${svgLabel("s_{2}")}=${res.margins[1]})</text>
+          <text x="74" y="184" text-anchor="middle" font-size="10.5" fill="#117a53" font-weight="700">x̂ = ${res.xHat[1].toFixed(6)}</text>
 
-          <rect x="234" y="146" width="104" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
-          <text x="286" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#004182">丙省 (E=40)</text>
-          <text x="286" y="183" text-anchor="middle" font-size="10.5" fill="#117a53" font-weight="700">x̂ = ${res.xHat[2].toFixed(6)}</text>
+          <rect x="230" y="146" width="112" height="54" rx="8" fill="#ffffff" stroke="#004182" stroke-width="2"></rect>
+          <text x="286" y="166" text-anchor="middle" font-size="12.5" font-weight="700" fill="#004182">丙省 (${svgLabel("s_{3}")}=${res.margins[2]})</text>
+          <text x="286" y="184" text-anchor="middle" font-size="10.5" fill="#117a53" font-weight="700">x̂ = ${res.xHat[2].toFixed(6)}</text>
         </svg>
       `;
 
       el.innerHTML = `
-        <h3 class="section-heading">F₄：省区耦合联立方程组 A x = c 求解与唯一性证明</h3>
-        <p class="section-desc">先解 7 区域方程组，再代入区域缺口 <span class="math">R<sub>p</sub></span> 联立求解 30 省方程组。因每行严格对角占优余量 <span class="math">s<sub>j</sub> = D<sub>j</sub> − Σ N<sub>jl</sub> &gt; 0</span>，<span class="math"><b>A</b></span> 必为非奇异 M-矩阵，即便存在甲→乙→丙→甲双向环路，精确解仍唯一。</p>
+        <h3 class="section-heading">$F_4$：省区联立线性方程组 $\\mathbf A\\mathbf x = \\mathbf c$ 与 M-矩阵唯一性定理</h3>
+        <p class="section-desc">先求 7 区域方程组解 $\\mathbf x^{\\rm reg}$，再代入省级右端 $c_p = \\Em_p + \\sum_k \\EF_k E^{\\imp}_{k,p} + x^{\\rm reg}_{r(p)} R_p$ 联立求解 30 省因子。</p>
 
         <div class="matrix-layout">
           <div>${loopSvg}</div>
-          <div>
-            <div class="matrix-eq">
-              <div class="mat-bracket mat-3x3">
-                <span class="mat-diag">${res.A[0][0]}</span><span class="mat-off">${res.A[0][1]}</span><span class="mat-off">${res.A[0][2]}</span>
-                <span class="mat-off">${res.A[1][0]}</span><span class="mat-diag">${res.A[1][1]}</span><span class="mat-off">${res.A[1][2]}</span>
-                <span class="mat-off">${res.A[2][0]}</span><span class="mat-off">${res.A[2][1]}</span><span class="mat-diag">${res.A[2][2]}</span>
-              </div>
-              <div class="mat-bracket mat-3x1">
-                <span>x_甲</span><span>x_乙</span><span>x_丙</span>
-              </div>
-              <span>=</span>
-              <div class="mat-bracket mat-3x1">
-                <span>${res.cVec[0].toFixed(3)}</span><span>${res.cVec[1].toFixed(1)}</span><span>${res.cVec[2].toFixed(1)}</span>
-              </div>
-            </div>
-            <div style="font-size:0.78rem;color:var(--ink-700);margin-top:8px;">
-              <strong>对角占优余量：</strong>
-              s_甲 = <code>${res.margins[0]}</code> TWh，
-              s_乙 = <code>${res.margins[1]}</code> TWh，
-              s_丙 = <code>${res.margins[2]}</code> TWh（全部 &gt; 0 ⇒ M-矩阵可逆且 A⁻¹ ≥ 0）。
-            </div>
+          <div class="formula-box" style="margin:0;">
+            <div class="eq-header"><span>实时线性系统 $\\mathbf A\\mathbf x = \\mathbf c$</span><span class="eq-tag">式 (5)</span></div>
+            ${tex(matTex, true)}
+          </div>
+        </div>
+
+        <div class="theorem-box">
+          <div class="theorem-title"><span>定理（M-矩阵非奇异性、非负逆与凸组合界）</span><span class="tag-badge tag-proof">实时检验 $\\mathbf A^{-1}\\ge \\mathbf 0$ 成立</span></div>
+          因 $\\mathbf A = \\operatorname{diag}(\\mathbf D) - \\mathbf N$ 满足非对角元 $-N_{jl}\\le 0$ 且每行严格对角占优余量 $s_j = |A_{jj}| - \\sum_{l\\ne j}|A_{jl}| = E_j + \\sum_k E^{\\imp}_{k,j} + R_j > 0$（当前 $\\mathbf s=(${res.margins.join(",\\,")})$ TWh），由 Levy–Desplanques 定理知 $\\mathbf A$ 为非奇异 M-矩阵，故精确解唯一且 $\\mathbf A^{-1}\\ge \\mathbf 0$：
+          ${tex(invTex, true)}
+          <div class="proof-sketch">
+            <strong>精确凸界：</strong>记 $L = \\min_j(c_j/s_j) = ${res.Lbound.toFixed(4)}$、$U = \\max_j(c_j/s_j) = ${res.Ubound.toFixed(4)}$，必有 $L \\le x_j \\le U$；同时满足 $\\|\\mathbf A^{-1}\\operatorname{diag}(\\mathbf s)\\|_\\infty \\le 1$，这正是 $F_5$ 将电路内求逆降维为单次矩阵乘法的数学基础。
           </div>
         </div>
 
         <div class="kpi-row">
-          <div class="kpi-box">
-            <div class="kpi-label">甲省高精度解 x̂_甲</div>
-            <div class="kpi-value">${res.xHat[0].toFixed(8)}</div>
-            <div class="kpi-sub">含 A 厂煤耗变动传导</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-label">乙省高精度解 x̂_乙</div>
-            <div class="kpi-value">${res.xHat[1].toFixed(8)}</div>
-            <div class="kpi-sub">受甲省来电隐含排放联动</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-label">丙省高精度解 x̂_丙</div>
-            <div class="kpi-value">${res.xHat[2].toFixed(8)}</div>
-            <div class="kpi-sub">经环路再次反作用于甲省</div>
-          </div>
+          <div class="kpi-box"><div class="kpi-label">甲省高精度解 $\\hat x_{\\text{甲}}$</div><div class="kpi-value">${res.xHat[0].toFixed(8)}</div><div class="kpi-sub">残差 $|\\psi_1|=${Math.abs(res.psi[0]).toExponential(1)}$</div></div>
+          <div class="kpi-box"><div class="kpi-label">乙省高精度解 $\\hat x_{\\text{乙}}$</div><div class="kpi-value">${res.xHat[1].toFixed(8)}</div><div class="kpi-sub">残差 $|\\psi_2|=${Math.abs(res.psi[1]).toExponential(1)}$</div></div>
+          <div class="kpi-box"><div class="kpi-label">丙省高精度解 $\\hat x_{\\text{丙}}$</div><div class="kpi-value">${res.xHat[2].toFixed(8)}</div><div class="kpi-sub">残差 $|\\psi_3|=${Math.abs(res.psi[2]).toExponential(1)}$</div></div>
         </div>
       `;
+      typeset(el);
       return;
     }
 
     if (st === "F5") {
-      // 为每个省画高倍率四位舍入数轴尺（放大窗口以观察误差条是否越界）
       const rulersHtml = res.rounding.map(r => {
-        // 放大视图：以距最近边界的视角或完整舍入格展示
         const zoomSpan = state.tier === "baseline8" ? 0.000008 : 0.000055;
         const nearBound = Math.abs(r.xHat - r.cellHi) < Math.abs(r.xHat - r.cellLo) ? r.cellHi : r.cellLo;
         const center = state.tier === "baseline8" ? nearBound : r.f4;
         const viewLo = center - zoomSpan;
         const viewHi = center + zoomSpan;
-        const mapX = v => {
-          const ratio = (v - viewLo) / (viewHi - viewLo);
-          return Math.max(18, Math.min(542, 18 + ratio * 524));
-        };
-
+        const mapX = v => Math.max(18, Math.min(542, 18 + ((v - viewLo) / (viewHi - viewLo)) * 524));
         const xCenter = mapX(r.xHat);
-        const xErrLo = mapX(r.lo);
-        const xErrHi = mapX(r.hi);
-        const errW = Math.max(4, xErrHi - xErrLo);
+        const errW = Math.max(4, mapX(r.hi) - mapX(r.lo));
         const xBndLo = mapX(r.cellLo);
         const xBndHi = mapX(r.cellHi);
 
@@ -634,8 +572,7 @@ window.VC.PLAINTEXT = (function () {
           <div class="ruler-card ${r.locked ? "is-pass" : "is-fail"}">
             <div class="ruler-top">
               <div>
-                <strong>${r.name}</strong>：候选解 <code>${r.xHat.toFixed(8)}</code> ± <code>${res.tierCfg.Tp.toExponential(0)}</code>
-                （距最近舍入边界 <code>${r.minDist.toExponential(2)}</code>）
+                <strong>${r.name}</strong>：$\\hat x = ${r.xHat.toFixed(8)}$，误差界 $b = ${res.tierCfg.Tp.toExponential(0)}$，允许残差上限 $Ts_j = ${r.budgetTs.toExponential(2)}$（距最近边界 <code>${r.minDist.toExponential(2)}</code>）
               </div>
               <div>
                 ${r.locked
@@ -644,9 +581,7 @@ window.VC.PLAINTEXT = (function () {
               </div>
             </div>
             <svg class="ruler-svg" viewBox="0 0 560 56" xmlns="http://www.w3.org/2000/svg">
-              <!-- 主轴 -->
               <line x1="18" y1="30" x2="542" y2="30" stroke="#cbd5e1" stroke-width="2"></line>
-              <!-- 舍入格边界线 -->
               ${r.cellLo >= viewLo && r.cellLo <= viewHi ? `
                 <line x1="${xBndLo.toFixed(1)}" y1="10" x2="${xBndLo.toFixed(1)}" y2="48" stroke="#af2125" stroke-width="1.6" stroke-dasharray="4 3"></line>
                 <text x="${xBndLo.toFixed(1)}" y="54" text-anchor="middle" font-size="9.5" fill="#af2125">${r.cellLo.toFixed(6)}</text>
@@ -655,7 +590,6 @@ window.VC.PLAINTEXT = (function () {
                 <line x1="${xBndHi.toFixed(1)}" y1="10" x2="${xBndHi.toFixed(1)}" y2="48" stroke="#af2125" stroke-width="1.6" stroke-dasharray="4 3"></line>
                 <text x="${xBndHi.toFixed(1)}" y="54" text-anchor="middle" font-size="9.5" fill="#af2125">${r.cellHi.toFixed(6)} (边界)</text>
               ` : ""}
-              <!-- 误差区间 [x̂ - b, x̂ + b] -->
               <rect x="${(xCenter - errW / 2).toFixed(1)}" y="21" width="${errW.toFixed(1)}" height="18" rx="4"
                 fill="${r.locked ? "#117a53" : "#af2125"}" opacity="0.28" stroke="${r.locked ? "#117a53" : "#af2125"}" stroke-width="1.5"></rect>
               <circle cx="${xCenter.toFixed(1)}" cy="30" r="4.2" fill="${r.locked ? "#117a53" : "#af2125"}"></circle>
@@ -666,23 +600,38 @@ window.VC.PLAINTEXT = (function () {
       }).join("");
 
       el.innerHTML = `
-        <h3 class="section-heading">F₅：残差误差界判定与 40 个四位因子舍入可视尺</h3>
-        <p class="section-desc">当前档位：<strong>${res.tierCfg.name}</strong>（<span class="math">T<sub>p</sub> = ${res.tierCfg.Tp.toExponential(0)}</span>，全 37 项跨界概率 ${res.tierCfg.pFail}）。切换左侧「8 位对照档」可直观看到甲省 <code>0.78894952</code> 跨过 <code>0.788950</code> 边界触发告警！</p>
+        <h3 class="section-heading">$F_5$：残差误差界定理、四位舍入锁定与全国因子精确检验</h3>
+        <p class="section-desc">当前档位：<strong>${res.tierCfg.name}</strong>（$T_p = ${res.tierCfg.Tp.toExponential(0)}$，37 项总跨界概率 ${res.tierCfg.pFail}）。切换左侧「8 位对照档」可直观看到甲省跨过 $0.788950$ 边界触发重证。</p>
 
-        <div class="formula-box">
-          <div class="eq-line">
-            <span><span class="math">|ψ<sub>j</sub>| + γ<sub>j</sub> ≤ T·s<sub>j</sub></span> ⇒ <span class="math">||x̂ − x||<sub>∞</sub> ≤ T</span> ； 舍入锁定：<span class="math">[x̂<sub>j</sub> − b<sub>j</sub>, x̂<sub>j</sub> + b<sub>j</sub>] ⊂ [f<sub>j</sub> − 0.00005, f<sub>j</sub> + 0.00005)</span></span>
-            <span class="eq-tag">式 (6)–(7)</span>
-          </div>
+        <div class="theorem-box">
+          <div class="theorem-title"><span>定理（严格对角占优残差误差界）</span><span class="tag-badge tag-public">电路内免求逆的核心依据</span></div>
+          设 $\\mathbf e = \\hat{\\mathbf x} - \\mathbf x$，则 $\\mathbf A\\mathbf e = \\bm\\psi + (\\hat{\\mathbf c} - \\mathbf c)$。取使 $|e_k| = \\|\\mathbf e\\|_\\infty$ 达到最大的行 $k$，由三角不等式：
+          ${tex(`s_k |e_k| = \\Bigl(D_k - \\sum_{l\\ne k} N_{kl}\\Bigr)|e_k| \\le \\Bigl|D_k e_k - \\sum_{l\\ne k} N_{kl} e_l\\Bigr| = |\\psi_k + \\hat c_k - c_k| \\le |\\psi_k| + \\gamma_k`, true)}
+          故逐行检查 $|\\psi_j| + \\gamma_j \\le T s_j$ 即可严格蕴含 $\\|\\hat{\\mathbf x} - \\mathbf x\\|_\\infty \\le T$，再检 $[\\hat x_j - T,\\, \\hat x_j + T] \\subset [f_j - 0.00005,\\, f_j + 0.00005)$ 锁定四位发布值。
         </div>
 
         ${rulersHtml}
 
-        <div style="font-size:0.78rem;color:var(--ink-700);background:#f8fafd;border:1px solid var(--border-light);border-radius:6px;padding:8px 10px;">
-          <strong>三类全国因子（精确整数交叉相乘 A7）：</strong>
-          令 <span class="math">e = 10⁴ f</span>，核对 <span class="math">(2e−1)D ≤ 20000·N &lt; (2e+1)D</span>。2021 校准口径锁死：全国平均 <code>0.5568</code>、扣除非化石交易 <code>0.5942</code>、化石能源电力 <code>0.8426</code>（单位 kgCO₂/kWh）。
-        </div>
+        <h4 style="margin:10px 0 4px;font-size:0.84rem;color:var(--xdu-blue);">三类全国因子精确整数交叉相乘检验（约束 A7：$(2e-1)D \\le 20\\,000 N < (2e+1)D$）</h4>
+        <table class="data-table">
+          <thead>
+            <tr><th>因子</th><th>发布值 $f$ ($e=10^4 f$)</th><th>$(2e-1)D$</th><th>$20\\,000 N$</th><th>$(2e+1)D$</th><th>判定</th></tr>
+          </thead>
+          <tbody>
+            ${res.nationalFactors.map(nf => `
+              <tr>
+                <td>${nf.sym}（${nf.label}）</td>
+                <td><code>${nf.f4}</code></td>
+                <td><code>${fmtBigPlain(nf.lhs)}</code></td>
+                <td><code>${fmtBigPlain(nf.mid)}</code></td>
+                <td><code>${fmtBigPlain(nf.rhs)}</code></td>
+                <td><span class="tag-badge tag-proof">${nf.ok ? "✓ 严格成立" : "✗"}</span></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
       `;
+      typeset(el);
       return;
     }
 
@@ -690,47 +639,45 @@ window.VC.PLAINTEXT = (function () {
       const pctReq = ((res.widthReq / res.cellTotalE) * 100).toFixed(1);
       const pctSpan = ((res.effectiveSpan / res.cellTotalE) * 100).toFixed(1);
       el.innerHTML = `
-        <h3 class="section-heading">F₆：统计披露控制（SDC）、保护宽度与联合因子防逆推</h3>
-        <p class="section-desc">公开细表 <span class="math">T<sub>pub</sub></span> 按 <span class="math">(a, cap, m)</span> 分组发布热量、燃料与排放；证明方须为每个敏感格给出满足<strong>已发布省级因子约束</strong>的上下替代表 <span class="math">Y<sup>−</sup>, Y<sup>+</sup></span>，防止外部联合因子反推单厂燃料用量。</p>
+        <h3 class="section-heading">$F_6$：统计披露控制（SDC）、保护宽度与联合省级因子替代表约束</h3>
+        <p class="section-desc">按分组键 $c=(a,\\mathit{cap},m)$ 生成公开细表 $\\pubtable$。为防止外部结合已发布的 30 个四位省级因子 $\\mathbf f$ 逆推敏感格燃料量，电路验证每个敏感格的每种统计量均存在可行上下替代表 $Y^-, Y^+$。</p>
+
+        <div class="formula-box">
+          <div class="eq-header"><span>敏感指示函数、整数保护宽度与装机容量物理上界</span><span class="eq-tag">对应约束 D2–D4</span></div>
+          ${tex(`s_c = \\mathbf 1\\!\\left\\{N_c < N_{\\min} \\lor \\bigvee_{d\\in\\{\\text{热},\\text{燃}\\}}\\bigl(100y_{1,d}>\\kappa Y_d \\lor 100 Y_{{\\rm rest},d}<\\eta_{\\rm prot}y_{1,d}\\bigr)\\right\\}`, true)}
+          ${tex(`W = \\left\\lceil\\max\\!\\left(0,\\,\\frac{\\eta_{\\rm prot}y_1-100Y_{\\rm rest}}{100 d_{\\rm unit}},\\,\\frac{\\eta_{\\rm rel}y_{\\rm pub}}{100}\\right)\\right\\rceil,\\quad W_E = \\left\\lceil\\frac{W_H E}{H}\\right\\rceil,\\quad \\overline H_c = \\lfloor 105\\,120 K_c\\rfloor,\\; \\overline E_c = \\lfloor 10\\,512 K_c\\rfloor`, true)}
+        </div>
 
         <div class="kpi-row kpi-4">
           <div class="kpi-box ${res.trigN ? "kpi-bad" : "kpi-ok"}">
-            <div class="kpi-label">贡献数门槛 N_c ≥ N_min</div>
+            <div class="kpi-label">门槛 $N_c \\ge N_{\\min}$</div>
             <div class="kpi-value">${res.trigN ? "触发敏感" : "通过"}</div>
-            <div class="kpi-sub">N_c=${state.sdcNUnits} vs N_min=${state.sdcNMin}</div>
+            <div class="kpi-sub">${state.sdcNUnits} vs ${state.sdcNMin}</div>
           </div>
           <div class="kpi-box ${res.trigDom ? "kpi-bad" : "kpi-ok"}">
-            <div class="kpi-label">头企支配 100y₁ ≤ κY</div>
+            <div class="kpi-label">支配 $100y_1\\le \\kappa Y$</div>
             <div class="kpi-value">${res.trigDom ? "触发敏感" : "通过"}</div>
-            <div class="kpi-sub">${state.sdcTop1Share}% vs 上限 ${state.sdcKappa}%</div>
+            <div class="kpi-sub">${state.sdcTop1Share}% vs ${state.sdcKappa}%</div>
           </div>
           <div class="kpi-box ${res.trigProt ? "kpi-bad" : "kpi-ok"}">
-            <div class="kpi-label">p%-规则 100Y_rest ≥ η_prot y₁</div>
+            <div class="kpi-label">$p\\%$ 规则 $100Y_{\\rm rest}$</div>
             <div class="kpi-value">${res.trigProt ? "触发敏感" : "通过"}</div>
-            <div class="kpi-sub">余项 ${res.yRest.toLocaleString()} tCO₂</div>
+            <div class="kpi-sub">余项 ${res.yRest.toLocaleString()} t</div>
           </div>
           <div class="kpi-box ${res.twinTablePass ? "kpi-ok" : "kpi-bad"}">
-            <div class="kpi-label">替代表准入判定</div>
+            <div class="kpi-label">准入判定</div>
             <div class="kpi-value">${res.twinTablePass ? "允许发布" : "⛔ 拒绝发布"}</div>
-            <div class="kpi-sub">${res.isSensitive ? `需半宽 ±${pctReq}%，实际 ±${pctSpan}%` : "非敏感格直接公开"}</div>
-          </div>
-        </div>
-
-        <div class="formula-box">
-          <div class="eq-line">
-            <span>要求最小保护半宽 <span class="math">W = max(W<sub>prot</sub>, W<sub>rel</sub>)</span> = <b>${res.widthReq.toLocaleString()} tCO₂</b>（±${pctReq}%）</span>
-            <span class="eq-tag">Y⁻ ≤ y_pub − W，Y⁺ ≥ y_pub + W</span>
+            <div class="kpi-sub">需 $\\pm ${pctReq}\\%$，实达 $\\pm ${pctSpan}\\%$</div>
           </div>
         </div>
 
         <div class="ruler-card ${res.twinTablePass ? "is-pass" : "is-fail"}">
           <div class="ruler-top">
-            <strong>上下可行替代表区间演示（当前：${state.sdcIncludeFactor ? "联合已发布省级因子约束" : "忽略省级因子约束"}）</strong>
-            <span>真实格排放 y_pub = <code>${res.cellTotalE.toLocaleString()} tCO₂</code></span>
+            <strong>上下可行替代表区间（${state.sdcIncludeFactor ? "已联合已发布省级因子 $\\mathbf f$ 约束" : "忽略省级因子约束"}）</strong>
+            <span>真实格排放 $y_{\\rm pub} = ${res.cellTotalE.toLocaleString()}\\,\\mathrm{tCO_2}$，$W = ${res.widthReq.toLocaleString()}\\,\\mathrm{tCO_2}$</span>
           </div>
           <svg class="ruler-svg" viewBox="0 0 560 58" xmlns="http://www.w3.org/2000/svg">
             <line x1="30" y1="32" x2="530" y2="32" stroke="#cbd5e1" stroke-width="2"></line>
-            <!-- 要求保护宽度区间 [y - W, y + W]（基准 ±30% 映射 500px） -->
             ${(() => {
               const mapP = p => 280 + (p / 30) * 230;
               const reqP = Math.min(28, (res.widthReq / res.cellTotalE) * 100);
@@ -743,74 +690,74 @@ window.VC.PLAINTEXT = (function () {
                 <line x1="${xReqL.toFixed(1)}" y1="10" x2="${xReqL.toFixed(1)}" y2="50" stroke="#004182" stroke-width="2" stroke-dasharray="4 3"></line>
                 <line x1="${xReqR.toFixed(1)}" y1="10" x2="${xReqR.toFixed(1)}" y2="50" stroke="#004182" stroke-width="2" stroke-dasharray="4 3"></line>
                 <circle cx="280" cy="32" r="4.5" fill="#004182"></circle>
-                <text x="${Math.min(xActL, 268).toFixed(1)}" y="14" text-anchor="end" font-size="9.5" fill="${res.twinTablePass ? "#117a53" : "#af2125"}" font-weight="700">Y⁻ (-${actP.toFixed(1)}%)</text>
-                <text x="${Math.max(xActR, 292).toFixed(1)}" y="14" text-anchor="start" font-size="9.5" fill="${res.twinTablePass ? "#117a53" : "#af2125"}" font-weight="700">Y⁺ (+${actP.toFixed(1)}%)</text>
+                <text x="${Math.min(xActL, 268).toFixed(1)}" y="14" text-anchor="end" font-size="9.5" fill="${res.twinTablePass ? "#117a53" : "#af2125"}" font-weight="700">${svgLabel("Y^{-}")} (-${actP.toFixed(1)}%)</text>
+                <text x="${Math.max(xActR, 292).toFixed(1)}" y="14" text-anchor="start" font-size="9.5" fill="${res.twinTablePass ? "#117a53" : "#af2125"}" font-weight="700">${svgLabel("Y^{+}")} (+${actP.toFixed(1)}%)</text>
                 <text x="${Math.max(xReqR, 292).toFixed(1)}" y="56" text-anchor="start" font-size="9" fill="#004182">保护线 +W (+${reqP.toFixed(1)}%)</text>
                 <text x="${Math.min(xReqL, 268).toFixed(1)}" y="56" text-anchor="end" font-size="9" fill="#004182">保护线 -W (-${reqP.toFixed(1)}%)</text>
               `;
             })()}
           </svg>
         </div>
-        <div style="font-size:0.78rem;color:var(--ink-700);">
-          <strong>实证对照（2021 合成数据 323 格）：</strong>忽略已发布因子时隐去 92 格仍留 <strong>30–33 项保护不足</strong>；计入省级因子后隐去 121 格，<strong>5 批保护不足均为 0 项</strong>。点左侧「海南 7 企拒发示例」可体验省级因子夹逼至 ±2.2% 触发主动拒发！
+
+        <div class="theorem-box" style="margin-top:6px;">
+          <div class="theorem-title"><span>替代表可行域线性系统（D4 & D5）</span><span class="tag-badge tag-public">2021 实测：计入因子后 5 批 0 漏保护</span></div>
+          对每个敏感格 $c$ 与统计量 $d\\in\\{\\text{热},\\text{燃},\\text{排}\\}$，存在整数表 $Y^-, Y^+$ 满足：（i）未抑制格 $Y^\\pm_j = y_{{\\rm pub},j}$；（ii）所有边际格等于其成员格之和；（iii）$0\\le Y^\\pm_j\\le\\overline Y_j$；（iv）各省内部格排放和与已发布四位因子 $\\mathbf f$ 诱导的省级排放区间相容；（v）$Y^-_{c,d}\\le y_{{\\rm pub},c,d}-W_{c,d}$ 且 $Y^+_{c,d}\\ge y_{{\\rm pub},c,d}+W_{c,d}$。
         </div>
       `;
+      typeset(el);
       return;
     }
 
     // F_aud 支线
     el.innerHTML = `
-      <h3 class="section-heading">支线 F_aud：热耗异常检测、先定概率承诺与随机抽检</h3>
-      <p class="section-desc">密码学证明保障“已登记承诺与计算结果一致”，而源头燃煤实物量与煤样真实性由本审计支线独立举证：热耗报警 → 保密抽检概率 Pedersen 承诺 → 联合取种 → 现场凭单条开口复测留样。</p>
+      <h3 class="section-heading">支线 $F_{\\rm aud}$：热耗异常检测、先定概率承诺与随机抽检</h3>
+      <p class="section-desc">密码学证明保障“已登记承诺与计算结果一致”；源头燃煤实物量与煤样真实性由本支线通过热耗统计检测、保密概率抽检与现场留样复测独立举证。</p>
 
       <div class="formula-box">
-        <div class="eq-line">
-          <span><span class="math">h<sub>u,t</sub> = FC · NCV / E<sub>发</sub></span> = <b>${res.heatRate.toFixed(2)} GJ/MWh</b>（历史中位基线 ${state.heatBaseline.toFixed(2)}，报警线 &lt; ${res.heatThreshold.toFixed(2)}）</span>
-          <span class="eq-tag">热耗异常检测</span>
-        </div>
-        <div class="eq-line" style="margin-top:6px;">
-          <span><span class="math">r<sub>u</sub> = PRF<sub>32</sub>(seed<sub>t</sub>, u, s<sup>π</sup><sub>u,t</sub>) &lt; ⌊2³² q<sub>u,t</sub> / 10⁶⌋</span> ⇒ 入选现场抽检名单 <span class="math">L<sub>t</sub></span></span>
-          <span class="eq-tag">S1–S3 抽检名单证明 Π^sel_t</span>
-        </div>
+        <div class="eq-header"><span>热耗检测、关口电量平衡与联合取种抽检门槛</span><span class="eq-tag">对应约束 S1–S3</span></div>
+        ${tex(`h_{u,t} = \\frac{\\FC\\cdot\\NCV}{E_{\\text{发}}} = ${res.heatRate.toFixed(2)}\\,\\mathrm{GJ/MWh},\\qquad \\text{报警条件：}|H|\\ge 3 \\land h_{u,t} < (1-\\tau_t^{\\rm det}) h_{u,t}^{\\rm base} = ${res.heatThreshold.toFixed(2)}`, true)}
+        ${tex(`\\sum_u E_{{\\text{发}},u} + E_{\\text{下网}} = E_{\\text{上网}} + E_{\\text{厂用}} + E_{\\text{损耗}},\\qquad \\mathit{seed}_t = \\bytehash(B_t\\mathbin\\|\\omega_t),\\qquad b_u = \\mathbf 1\\!\\bigl\\{\\mathsf{PRF}_{32}(\\mathit{seed}_t,u,\\probsalt_{u,t}) < \\lfloor 2^{32}q_{u,t}/10^6\\rfloor\\bigr\\}`, true)}
       </div>
 
       <div class="kpi-row">
         <div class="kpi-box ${res.isHeatAlarm ? "kpi-bad" : "kpi-ok"}">
           <div class="kpi-label">A 厂当月热耗判定</div>
           <div class="kpi-value">${res.isHeatAlarm ? "⚠ 触发低热耗报警" : "✓ 热耗正常"}</div>
-          <div class="kpi-sub">试着在左侧调低煤量 FC 观察报警触发</div>
+          <div class="kpi-sub">左侧调低煤量 $\\FC$ 可实时触发报警</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">未报警少报上限 η_und</div>
+          <div class="kpi-label">未报警少报上限 $\\eta_{\\rm und}$</div>
           <div class="kpi-value">1.6% – 2.4%</div>
-          <div class="kpi-sub">5 批 2021 合成数据（p_FP = 5%）</div>
+          <div class="kpi-sub">5 批 2021 合成数据（$p_{\\rm FP}=5\\%$）</div>
         </div>
         <div class="kpi-box kpi-ok">
-          <div class="kpi-label">均衡少报比例 η_eq</div>
+          <div class="kpi-label">均衡少报比例 $\\eta_{\\rm eq}$</div>
           <div class="kpi-value">2.02% → 1.80%</div>
-          <div class="kpi-sub">复测预算由 5% 增至 10%</div>
+          <div class="kpi-sub">复测预算 $5\\% \\to 10\\%$（碳价 60 元/t）</div>
         </div>
       </div>
 
-      <div style="font-size:0.8rem;color:var(--ink-700);background:#f8fafd;border:1px solid var(--border-light);border-radius:6px;padding:10px 12px;margin-top:8px;">
-        <strong>单条核查优势：</strong>核查机构到厂后只需核对被抽中机组单条 <span class="math">VerifyOpen<sub>σ</sub>(P<sub>t,i</sub>, <b>z</b><sub>t,i</sub>, β<sub>t,i</sub>) = 1</span> 即可锁定原始上报值并复测留样，不牵连其他电厂隐私；若查实错报，保留原记录并将更正项记入后续周期承诺。
+      <div class="theorem-box">
+        <div class="theorem-title"><span>单条核查与错报处置协议</span><span class="tag-badge tag-proof">不牵连未抽中企业隐私</span></div>
+        核查技术服务机构到厂直接核对单槽承诺开口 $\\pedopen(P_{t,i}, \\slotfields_{t,i}, \\beta_{t,i}) = 1$ 后复测留样；受托审计方在保密授权下复算报警与量化概率 $q_{u,t}=\\operatorname{round}_{\\rm even}(10^6\\pi_{u,t})$；查实错报保留原登记承诺并将更正项记入后续周期。
       </div>
     `;
+    typeset(el);
   }
 
   function renderZkMap() {
     const el = document.getElementById("pt-zk-map");
     const list = CONSTRAINTS[state.activeStage] || [];
-    const stageTitles = {
-      F1: "F₁ 单槽计算", F2: "F₂ 月/年汇总", F3: "F₃ 电网与结算",
-      F4: "F₄ 方程求解", F5: "F₅ 误差界与舍入", F6: "F₆ 统计披露", Faud: "F_aud 审计支线"
-    };
+    const io = CIRCUIT_IO[state.activeStage];
 
     el.innerHTML = `
-      <div class="inspector-header" style="margin-bottom:10px;">
+      <div class="inspector-header" style="margin-bottom:9px;">
         <div class="inspector-kicker">1 对 1 零知识算术化映射</div>
-        <h3 class="inspector-title">${stageTitles[state.activeStage]} → ZK 约束（${list.length} 组）</h3>
-        <div style="font-size:0.78rem;color:var(--ink-500);">明文步骤如何精准转化为零知识证明电路约束</div>
+        <h3 class="inspector-title">${io.name}</h3>
+      </div>
+      <div class="zk-io-box">
+        <div><strong>公开输入 $\\mathsf x$：</strong>${io.pub}</div>
+        <div style="margin-top:4px;"><strong>私密见证 $\\mathsf w$：</strong>${io.wit}</div>
       </div>
       ${list.map(c => `
         <div class="zk-constraint-card">
@@ -819,11 +766,12 @@ window.VC.PLAINTEXT = (function () {
             <span class="zk-circuit-tag">${c.circuit}</span>
           </div>
           <div class="zk-constraint-title">${c.title}</div>
-          <div class="zk-constraint-math">${c.math}</div>
+          <div class="zk-constraint-math">${tex(c.math, false)}</div>
           <div class="zk-constraint-desc">${c.desc}</div>
         </div>
       `).join("")}
     `;
+    typeset(el);
   }
 
   function renderAll() {

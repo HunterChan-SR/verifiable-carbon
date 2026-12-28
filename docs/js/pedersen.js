@@ -1,21 +1,22 @@
 /* ==========================================================================
-   板块 3：纯 Pedersen 向量承诺、两阶段单挑战聚合与攻防实演
-   使用真实 254 位 Pallas 标量阶 q_G + 同步纯 JS SHA-256（完全离线可运行）
+   板块 3：纯 Pedersen 向量承诺、安全性定理、LLL 攻击分析与 254 位实演
+   使用真实 254 位 Pallas 标量阶 q_G + 同步纯 JS SHA-256 + 全 KaTeX 排印
    ========================================================================== */
 window.VC = window.VC || {};
 
 window.VC.PEDERSEN = (function () {
   const { PEDERSEN_FIXTURE } = window.VC.DATA;
+  const { tex, typeset } = window.VC.MATH;
   const Q = BigInt("0x" + PEDERSEN_FIXTURE.qHex);
 
   const state = {
-    scenario: "honest",      // "honest" | "tamper_fuel" | "cancel_attack" | "settlement"
+    scenario: "honest",
     phase1Enabled: true,
     setTamper: false,
     selectedMonths: new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
   };
 
-  // ---------- 纯 JS 同步 SHA-256（无外部依赖，file:// 离线安全运行） ----------
+  // 纯 JS 同步 SHA-256（完全离线可运行）
   const K256 = new Uint32Array([
     0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
     0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -73,8 +74,7 @@ window.VC.PEDERSEN = (function () {
   }
 
   function hashToScalar(tag) {
-    const h = BigInt("0x" + sha256Hex(tag));
-    const s = modQ(h);
+    const s = modQ(BigInt("0x" + sha256Hex(tag)));
     return s === 0n ? 1n : s;
   }
 
@@ -83,51 +83,46 @@ window.VC.PEDERSEN = (function () {
     return "0x" + h.slice(0, 12) + "…" + h.slice(-8);
   }
 
-  // 确定性派生 16 个独立基点在同构加法群中的代表元（模拟无陷门 G_0..G_15）
+  function fullHex(big) {
+    return "0x" + modQ(big).toString(16).padStart(64, "0");
+  }
+
   const SLOT_G0 = hashToScalar("pallas-pedersen-15-v3.2|G0");
   const SLOT_G = Array.from({ length: 15 }, (_, d) => hashToScalar(`pallas-pedersen-15-v3.2|G${d + 1}`));
   const BLINDS = [0, 1, 2, 3].map(i => hashToScalar(`demo-slot-blind|${i}`));
 
   function pedCommit(fields, blind, g0, gs) {
     let acc = modQ(blind * g0);
-    for (let d = 0; d < gs.length; d++) {
-      acc = modQ(acc + modQ(fields[d]) * gs[d]);
-    }
+    for (let d = 0; d < gs.length; d++) acc = modQ(acc + modQ(fields[d]) * gs[d]);
     return acc;
   }
 
   function runSourceSimulation() {
-    // 原始企业签名承诺（固定在公开清单 J_t 与日志 B_t 中）
     const origRows = PEDERSEN_FIXTURE.rows.map(r => r.fields.map(v => BigInt(v)));
     const sourcePts = origRows.map((row, i) => pedCommit(row, BLINDS[i], SLOT_G0, SLOT_G));
     const manifestB = sha256Hex("manifest|" + sourcePts.map(p => p.toString(16)).join("|"));
 
-    // 先算诚实 Phase-1 承诺与原始挑战 r_orig
     const cmOrig = sha256Hex("phase1-cm|" + origRows.map(r => r.join(",")).join(";"));
     const rNoPhase1 = hashToScalar("fs-challenge|" + manifestB);
     const rHonest = state.phase1Enabled
       ? hashToScalar("fs-challenge|" + manifestB + "|" + cmOrig)
       : rNoPhase1;
 
-    // 构造证明方实际塞入电路的见证矩阵 Z̃_t
     let witRows = origRows.map(r => r.slice());
     let attackDesc = "";
 
     if (state.scenario === "tamper_fuel") {
-      // 篡改槽 0 煤量 +0.01 t (FC': 2,000,000 -> 2,000,001)
       witRows[0][4] = origRows[0][4] + 1n;
-      attackDesc = "恶意核算机构将 A 厂槽 0 燃料量 FC' 由 2,000,000 篡改为 2,000,001（+0.01 t），企业公开清单 P_{t,i} 未变。";
+      attackDesc = "恶意核算机构将 A 厂槽 0 燃料量 $\\FC'$ 由 $2\\,000\\,000$ 改为 $2\\,000\\,001$（$+0.01\\,\\mathrm{t}$），企业公开承诺点 $P_{t,i}$ 不变。";
     } else if (state.scenario === "cancel_attack") {
-      // 攻击者偷看初始挑战 r_base，设 Δ_{0,4} = +r^2, Δ_{2,4} = -1 使 r^0*Δ_0 + r^2*Δ_2 ≡ 0 (mod q_G)
-      const rStolen = rHonest;
-      const r2 = modQ(rStolen * rStolen);
+      const r2 = modQ(rHonest * rHonest);
       witRows[0][4] = modQ(origRows[0][4] + r2);
       witRows[2][4] = modQ(origRows[2][4] - 1n);
       attackDesc = state.phase1Enabled
-        ? "攻击者先读旧挑战 r，构造 Δ₀ = +r²、Δ₂ = −1 企图线性抵消；但启用 Phase 1 后，篡改见证立刻改变 cm(Z̃_t) 并触发派生全新挑战 r' ≠ r，抵消瞬间失效！"
-        : "⚠️ 未启用 Phase 1 见证先绑定！攻击者先观察公开挑战 r，精准构造 Δ₀ = +r²、Δ₂ = −1 使 Σ r^i Δ_i ≡ 0 (mod q_G)，恶意篡改竟通过了聚合等式！";
+        ? "攻击者偷窥初始挑战 $r_t$ 并构造 $\\Delta_{0,5}=+r_t^2,\\ \\Delta_{2,5}=-1$ 企图抵消；启用 Phase 1 后，篡改见证矩阵立即改变 $\\witnesscm{\\tilde{\\mathbf Z}_t}$ 并重派生新挑战 $r'_t\\ne r_t$，多项式余项 $\\Delta_5(r'_t)\\ne 0$，攻击瞬间被拦！"
+        : "⚠️ 未开启 Phase 1 见证先绑定！攻击者先读公开挑战 $r_t$ 并令 $\\Delta_{0,5}=+r_t^2,\\ \\Delta_{2,5}=-1$，使多项式 $\\Delta_5(r_t) = r_t^0\\cdot r_t^2 + r_t^2\\cdot(-1) \\equiv 0 \\pmod{q_{\\mathbb G}}$，恶意明文竟绕过了聚合等式！";
     } else {
-      attackDesc = "证明方诚实使用全部 4 个槽位的真实明文开口参与 Phase 1 绑定与 Phase 2 聚合。";
+      attackDesc = "证明方诚实将 4 个槽位的真实明文开口投入 Phase 1 多项式承诺绑定与 Phase 2 幂次随机线性聚合。";
     }
 
     const cmWit = sha256Hex("phase1-cm|" + witRows.map(r => r.join(",")).join(";"));
@@ -135,35 +130,30 @@ window.VC.PEDERSEN = (function () {
       ? hashToScalar("fs-challenge|" + manifestB + "|" + cmWit)
       : rNoPhase1;
 
-    // 单挑战幂次 λ_i = r^i (mod q_G)
     const powers = [];
     let cur = 1n;
-    for (let i = 0; i < 4; i++) {
-      powers.push(cur);
-      cur = modQ(cur * rUsed);
-    }
+    for (let i = 0; i < 4; i++) { powers.push(cur); cur = modQ(cur * rUsed); }
 
-    // 公开侧聚合点 P_t* = Σ λ_i P_{t,i}
     let pStarPublic = 0n;
-    for (let i = 0; i < 4; i++) {
-      pStarPublic = modQ(pStarPublic + modQ(powers[i] * sourcePts[i]));
-    }
+    for (let i = 0; i < 4; i++) pStarPublic = modQ(pStarPublic + modQ(powers[i] * sourcePts[i]));
 
-    // 电路侧聚合原始值 z*_d = Σ λ_i z̃_{t,i,d} 与 β* = Σ λ_i β_i
     const zStar = Array.from({ length: 15 }, () => 0n);
+    const zStarTrue = Array.from({ length: 15 }, () => 0n);
     let betaStar = 0n;
     for (let i = 0; i < 4; i++) {
       for (let d = 0; d < 15; d++) {
         zStar[d] = modQ(zStar[d] + modQ(powers[i] * witRows[i][d]));
+        zStarTrue[d] = modQ(zStarTrue[d] + modQ(powers[i] * origRows[i][d]));
       }
       betaStar = modQ(betaStar + modQ(powers[i] * BLINDS[i]));
     }
+    const delta5Eval = modQ(zStar[4] - zStarTrue[4]);
     const pStarCircuit = pedCommit(zStar, betaStar, SLOT_G0, SLOT_G);
     const matches = pStarPublic === pStarCircuit;
 
     return {
       origRows, witRows, sourcePts, manifestB, cmOrig, cmWit,
-      rHonest, rUsed, powers, pStarPublic, pStarCircuit, zStar, betaStar, matches, attackDesc
+      rHonest, rUsed, powers, pStarPublic, pStarCircuit, zStar, zStarTrue, delta5Eval, betaStar, matches, attackDesc
     };
   }
 
@@ -171,15 +161,15 @@ window.VC.PEDERSEN = (function () {
     const SET_G0 = hashToScalar("pallas-settlement-v3.2|G0");
     const SET_G = [1, 2, 3].map(d => hashToScalar(`pallas-settlement-v3.2|G${d}`));
     const raw = [
-      { label: "结算 #1（甲→丙，11 月）", pair: 32 * 0 + 2, month: 11, enc10: 4000, mwh: 40000 },
-      { label: "结算 #2（甲→丁，11 月）", pair: 32 * 0 + 3, month: 11, enc10: 2000, mwh: 20000 },
-      { label: "结算 #3（乙→丙，11 月）", pair: 32 * 1 + 2, month: 11, enc10: 1000, mwh: 10000 },
-      { label: "结算 #4（乙→丁，11 月）", pair: 32 * 1 + 3, month: 11, enc10: 3000, mwh: 30000 }
+      { label: "结算 #1（甲→丙，11 月）", pair: 32 * 0 + 2, month: 11, enc10: 4000 },
+      { label: "结算 #2（甲→丁，11 月）", pair: 32 * 0 + 3, month: 11, enc10: 2000 },
+      { label: "结算 #3（乙→丙，11 月）", pair: 32 * 1 + 2, month: 11, enc10: 1000 },
+      { label: "结算 #4（乙→丁，11 月）", pair: 32 * 1 + 3, month: 11, enc10: 3000 }
     ];
     const blinds = raw.map((_, k) => hashToScalar(`set-blind|${k}`));
     const pts = raw.map((r, k) => pedCommit([BigInt(r.pair), BigInt(r.month), BigInt(r.enc10)], blinds[k], SET_G0, SET_G));
     const wit = raw.map(r => [BigInt(r.pair), BigInt(r.month), BigInt(r.enc10)]);
-    if (state.setTamper) wit[0][2] += 1n; // +10 MWh
+    if (state.setTamper) wit[0][2] += 1n;
 
     const cm = sha256Hex("set-phase1|" + wit.map(r => r.join(",")).join(";"));
     const rSet = hashToScalar("set-rlc|" + pts.map(p => p.toString(16)).join("|") + "|" + cm);
@@ -194,49 +184,42 @@ window.VC.PEDERSEN = (function () {
       pow = modQ(pow * rSet);
     }
     const pCir = pedCommit(sStar, betaStar, SET_G0, SET_G);
-    return { raw, wit, pts, rSet, pPub, pCir, matches: pPub === pCir };
+    return { raw, wit, pts, rSet, pPub, pCir, sStar, betaStar, matches: pPub === pCir };
   }
 
   function renderScenarioBar() {
     const bar = document.getElementById("ped-scenario-bar");
     bar.innerHTML = `
       <button class="ctrl-btn ${state.scenario === "honest" ? "active" : ""}" data-sc="honest">① 诚实 4 槽批次</button>
-      <button class="ctrl-btn ctrl-danger ${state.scenario === "tamper_fuel" ? "active" : ""}" data-sc="tamper_fuel">② 篡改煤量 +0.01 t</button>
+      <button class="ctrl-btn ctrl-danger ${state.scenario === "tamper_fuel" ? "active" : ""}" data-sc="tamper_fuel">② 篡改煤量 $+0.01\\,\\mathrm{t}$</button>
       <button class="ctrl-btn ctrl-danger ${state.scenario === "cancel_attack" ? "active" : ""}" data-sc="cancel_attack">③ 后挑战线性抵消攻击</button>
       <button class="ctrl-btn ${state.scenario === "settlement" ? "active" : ""}" data-sc="settlement">④ 双签结算 3 维批聚合</button>
-      <button class="toggle-pill ${state.phase1Enabled ? "" : "is-off"}" id="btn-toggle-phase1" title="开关 Phase 1 见证先绑定，观察后挑战攻击效果">
-        ${state.phase1Enabled ? "🛡 Phase 1 见证绑定：开" : "⚠ Phase 1 见证绑定：关"}
+      <button class="toggle-pill ${state.phase1Enabled ? "" : "is-off"}" id="btn-toggle-phase1">
+        ${state.phase1Enabled ? "🛡 Phase 1 见证先绑定：开" : "⚠ Phase 1 见证先绑定：关"}
       </button>
     `;
+    typeset(bar);
 
     bar.querySelectorAll("[data-sc]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.scenario = btn.dataset.sc;
-        renderAll();
-      });
+      btn.addEventListener("click", () => { state.scenario = btn.dataset.sc; renderAll(); });
     });
-
     document.getElementById("btn-toggle-phase1").addEventListener("click", () => {
-      state.phase1Enabled = !state.phase1Enabled;
-      renderAll();
+      state.phase1Enabled = !state.phase1Enabled; renderAll();
     });
   }
 
-  function renderHomomorphicCard() {
+  function renderRightStack() {
     const AREA_G0 = hashToScalar("pallas-area-v3.2|G0");
     const AREA_G1 = hashToScalar("pallas-area-v3.2|G1");
     const months = PEDERSEN_FIXTURE.monthlyEmissionsKt;
 
-    let pubSumPt = 0n;
-    let plainSumKt = 0n;
-    let blindSum = 0n;
+    let pubSumPt = 0n, plainSumKt = 0n, blindSum = 0n;
     const selected = [];
     months.forEach((kt, idx) => {
       const m = idx + 1;
       if (state.selectedMonths.has(m)) {
         const b = hashToScalar(`month-area-blind|${m}`);
-        const hPt = pedCommit([BigInt(kt)], b, AREA_G0, [AREA_G1]);
-        pubSumPt = modQ(pubSumPt + hPt);
+        pubSumPt = modQ(pubSumPt + pedCommit([BigInt(kt)], b, AREA_G0, [AREA_G1]));
         plainSumKt += BigInt(kt);
         blindSum = modQ(blindSum + b);
         selected.push(m);
@@ -246,35 +229,50 @@ window.VC.PEDERSEN = (function () {
     const homOk = pubSumPt === directPt;
 
     return `
-      <div class="card ped-card">
-        <h3 class="section-heading">跨月加法同态公开群加演示（H_yr = Σ H_t）</h3>
-        <p class="section-desc" style="margin-bottom:8px;">点击下方月份开关，观察<strong>公开侧直接把月度承诺点群加</strong>与<strong>对累加后的全年明文重新做 Pedersen 承诺</strong>是否逐位相等：</p>
+      <div class="ped-stack">
+        <!-- 安全性证明与 LLL 短向量攻击分析 -->
+        <div class="card ped-card">
+          <div class="theorem-box" style="margin:0 0 10px;">
+            <div class="theorem-title"><span>定理（聚合绑定可靠性 · Schwartz–Zippel + DL 规约）</span><span class="tag-badge tag-public">$< 2^{-241}$</span></div>
+            在离散对数假设（DL）、多项式承诺绑定性与随机预言机模型下，若存在任一槽 $i$ 与坐标 $d$ 使 $\\tilde z_{t,i,d} \\ne z_{t,i,d}$，则证明方使聚合等式通过的概率至多为：
+            ${tex(`\\Pr[\\text{作弊成功}] \\le \\frac{n - 1}{q_{\\mathbb G}} + \\mathrm{negl}(\\kappa) < \\frac{4\\,449}{2^{254}} < 2^{-241}`, true)}
+            <div class="proof-sketch">
+              <strong>证明要点：</strong>（1）$(P_{t,i})$ 在截止日由签名固定，$\\tilde{\\mathbf Z}_t$ 在 Phase 1 由 $\\witnesscm{\\tilde{\\mathbf Z}_t}$ 固定，两者均早于 $r_t$ 生成；（2）非零多项式 $\\Delta_d(X) = \\sum_{i=0}^{n-1}(\\tilde z_{t,i,d}-z_{t,i,d})X^i$ 次数 $\\le n-1$，由 Schwartz–Zippel 引理随机点 $r_t$ 命中其根的概率 $\\le (n-1)/q_{\\mathbb G}$；（3）否则聚合明文向量不等却打开至同一群元素 $P_t^\\star$，直接规约到攻破 Pedersen 离散对数绑定性。
+            </div>
+          </div>
 
-        <div class="month-chips" id="ped-month-chips">
-          ${months.map((kt, idx) => {
-            const m = idx + 1;
-            const on = state.selectedMonths.has(m);
-            return `
-              <button class="month-chip ${on ? "selected" : ""}" data-month="${m}">
-                <div style="font-size:0.78rem;">${m} 月</div>
-                <div style="font-size:0.7rem;color:var(--ink-500);">${kt} 万t</div>
-              </button>
-            `;
-          }).join("")}
+          <div class="theorem-box theorem-red" style="margin:0;">
+            <div class="theorem-title"><span>为何仅靠 M2 36 位范围检查挡不住后挑战攻击（LLL 格归约）</span></div>
+            若无 Phase 1 先绑定，恶意方先获知 $r_t$ 后仅需任选 $k=10$ 个槽构造格 $\\mathcal L = \\{\\bm\\Delta\\in\\mathbb Z^{10}: \\sum_{j=0}^{9} r_t^{i_j}\\Delta_j \\equiv 0 \\pmod{q_{\\mathbb G}}\\}$，由 Minkowski 定理其最短非零向量满足：
+            ${tex(`\\|\\bm\\Delta\\|_\\infty \\le q_{\\mathbb G}^{1/10} \\approx 2^{25.4} \\ll 2^{36}`, true)}
+            即 LLL 可在毫秒内求得<strong>完全穿透 M2 36 位范围检查</strong>的小偏差伪造明文。因此 Phase 1 将 $\\witnesscm{\\tilde{\\mathbf Z}_t}$ 写入挑战转录在理论上是<strong>必要且充分</strong>的防线。
+          </div>
         </div>
 
-        <div class="formula-box" style="font-size:0.86rem;">
-          <div>已选 <b>${selected.length}</b> 个月合计排放：<b>${plainSumKt.toString()} 万 tCO₂</b>（= ${(Number(plainSumKt) / 100).toFixed(2)} MtCO₂）</div>
-        </div>
+        <!-- 12 期跨月加法同态公开群加 -->
+        <div class="card ped-card">
+          <h3 class="section-heading">跨月加法同态公开群加（$H_{\\rm yr} = \\sum_{t=1}^{12} H_t$）</h3>
+          <p class="section-desc" style="margin-bottom:6px;">点选任意月份子集，实时验证椭圆曲线群加 $\\sum_t \\pedcommit(\\mathbf S_t;\\beta_t) = \\pedcommit(\\sum_t\\mathbf S_t;\\sum_t\\beta_t)$：</p>
 
-        <table class="kv-table" style="margin-top:6px;">
-          <tr><th>公开群加 Σ H_t</th><td><div class="hex-line">${shortHex(pubSumPt)}</div></td></tr>
-          <tr><th>累加明文 Com(Σ S_t; Σ β_t)</th><td><div class="hex-line">${shortHex(directPt)}</div></td></tr>
-          <tr><th>同态比对结论</th><td><span class="tag-badge tag-proof">${homOk ? "✓ 逐位完全相等（年度电路免逐月重开）" : "不等"}</span></td></tr>
-        </table>
+          <div class="month-chips" id="ped-month-chips">
+            ${months.map((kt, idx) => {
+              const m = idx + 1;
+              const on = state.selectedMonths.has(m);
+              return `
+                <button class="month-chip ${on ? "selected" : ""}" data-month="${m}">
+                  <div style="font-size:0.78rem;">${m} 月</div>
+                  <div style="font-size:0.7rem;color:var(--ink-500);">${kt} 万t</div>
+                </button>
+              `;
+            }).join("")}
+          </div>
 
-        <div style="font-size:0.76rem;color:var(--ink-500);margin-top:8px;">
-          同理，12 期月度披露分组承诺公开群加得 <span class="math">C<sub>grp</sub> = Σ H<sub>t</sub><sup>grp</sup></span>，年度电路无需打开 <span class="math">C<sub>grp</sub></span>，直接交披露电路 <span class="math">Π<sup>rel</sup></span> 一次性打开。
+          <table class="kv-table" style="margin-top:6px;">
+            <tr><th>已选 ${selected.length} 期合计</th><td><strong>${plainSumKt.toString()} 万 $\\mathrm{tCO_2}$</strong>（${(Number(plainSumKt)/100).toFixed(2)} Mt）</td></tr>
+            <tr><th>公开群加 $\\sum H_t$</th><td><div class="hex-line">${shortHex(pubSumPt)}</div></td></tr>
+            <tr><th>直接承诺 $\\pedcommit(\\sum \\mathbf S_t;\\sum\\beta_t)$</th><td><div class="hex-line">${shortHex(directPt)}</div></td></tr>
+            <tr><th>同态等价判定</th><td><span class="tag-badge tag-proof">${homOk ? "✓ 254 位逐位相等（年度电路免逐月重开）" : "不等"}</span></td></tr>
+          </table>
         </div>
       </div>
     `;
@@ -290,8 +288,8 @@ window.VC.PEDERSEN = (function () {
           <div class="verdict-banner ${s.matches ? "verdict-pass" : "verdict-fail"}">
             <div class="verdict-icon">${s.matches ? "✅" : "🛑"}</div>
             <div>
-              <strong>${s.matches ? "4 笔双签结算 3 维 Pedersen 聚合验证通过" : "检测到结算电量篡改（+10 MWh），聚合等式失败！"}</strong>
-              <div style="font-size:0.8rem;margin-top:2px;">无论全年有多少笔跨省双签结算（如 813 条），年度电路仅验证唯一 1 条 4 基点 Pedersen 等式。</div>
+              <strong>${s.matches ? "4 笔双签结算 3 维 Pedersen 聚合等式验证通过" : "检测到结算电量篡改（$+10\\,\\mathrm{MWh}$），4 基点聚合等式失败！"}</strong>
+              <div style="font-size:0.8rem;margin-top:2px;">全年 813 条买卖双签记录同样由单挑战 $r_{\\rm set}$ 压缩为唯一 1 条 4 基点等式 $P_S^\\star = \\beta_S^\\star G_0 + \\sum_{d=1}^3 s_d^\\star G_d$。</div>
             </div>
           </div>
 
@@ -303,7 +301,7 @@ window.VC.PEDERSEN = (function () {
 
           <table class="data-table">
             <thead>
-              <tr><th>双签结算记录</th><th>节点对码</th><th>月份</th><th>电路见证 Enc₁₀(Q)</th><th>公开双签承诺点 P_k^set</th></tr>
+              <tr><th>双签结算记录</th><th>节点对码 $32a+b$</th><th>月份 $t_k$</th><th>见证 $\\operatorname{Enc}_{10}(Q_k)$</th><th>公开双签承诺 $P_k^{\\rm set}$</th></tr>
             </thead>
             <tbody>
               ${s.raw.map((r, k) => `
@@ -319,29 +317,24 @@ window.VC.PEDERSEN = (function () {
           </table>
 
           <table class="kv-table" style="margin-top:8px;">
-            <tr><th>单挑战 r_set</th><td><div class="hex-line">${shortHex(s.rSet)}</div></td></tr>
-            <tr><th>公开侧 P_S* = Σ r_set^k P_k^set</th><td><div class="hex-line">${shortHex(s.pPub)}</div></td></tr>
-            <tr><th>电路侧 β_S*G₀ + Σ s*_d G_d</th><td><div class="hex-line">${shortHex(s.pCir)}</div></td></tr>
+            <tr><th>单挑战 $r_{\\rm set}$</th><td><div class="hex-line">${shortHex(s.rSet)}</div></td></tr>
+            <tr><th>公开侧 $P_S^\\star = \\sum r_{\\rm set}^k P_k^{\\rm set}$</th><td><div class="hex-line">${shortHex(s.pPub)}</div></td></tr>
+            <tr><th>电路侧 $\\beta_S^\\star G_0 + \\sum_{d=1}^3 s_d^\\star G_d$</th><td><div class="hex-line">${shortHex(s.pCir)}</div></td></tr>
           </table>
         </div>
-        ${renderHomomorphicCard()}
+        ${renderRightStack()}
       `;
-
-      document.getElementById("btn-set-tamper").addEventListener("click", () => {
-        state.setTamper = !state.setTamper;
-        renderAll();
-      });
+      typeset(container);
+      document.getElementById("btn-set-tamper").addEventListener("click", () => { state.setTamper = !state.setTamper; renderAll(); });
     } else {
       const sim = runSourceSimulation();
       let verdictClass = "verdict-pass", verdictIcon = "✅", verdictTitle = "一次性 16 基点 Pedersen 聚合等式验证通过";
       if (!sim.matches) {
-        verdictClass = "verdict-fail";
-        verdictIcon = "🛑";
+        verdictClass = "verdict-fail"; verdictIcon = "🛑";
         verdictTitle = "验证失败！聚合承诺点不匹配，恶意篡改已被拦截";
       } else if (state.scenario === "cancel_attack" && !state.phase1Enabled) {
-        verdictClass = "verdict-warn";
-        verdictIcon = "⚠️";
-        verdictTitle = "攻击侥幸通过！（未开启 Phase 1 见证先绑定导致后挑战抵消）";
+        verdictClass = "verdict-warn"; verdictIcon = "⚠️";
+        verdictTitle = "攻击侥幸通过！（未开启 Phase 1 导致后挑战多项式精确归零）";
       }
 
       container.innerHTML = `
@@ -354,10 +347,14 @@ window.VC.PEDERSEN = (function () {
             </div>
           </div>
 
-          <h4 style="margin:0 0 6px;font-size:0.86rem;color:var(--xdu-blue);">4 个企业月报槽位与单挑战幂次权重 λ_i = r_t^i (mod q_G)</h4>
+          <div class="formula-box" style="margin-top:0;">
+            <div class="eq-header"><span>Pallas 标量域 16 基点聚合验证方程</span><span class="eq-tag">$q_{\\mathbb G} = \\mathtt{0x4000\\ldots224698fc0994a8dd8c46eb2100000001}$</span></div>
+            ${tex(`P_t^\\star = \\sum_{i=0}^{3} r_t^i P_{t,i} \\;\\stackrel{?}{=}\\; \\Bigl(\\sum_{i=0}^{3} r_t^i \\beta_{t,i}\\Bigr) G_0 + \\sum_{d=1}^{15} \\Bigl(\\sum_{i=0}^{3} r_t^i \\tilde z_{t,i,d}\\Bigr) G_d`, true)}
+          </div>
+
           <table class="data-table">
             <thead>
-              <tr><th>槽位</th><th>企业公开承诺点 P_{t,i}</th><th>原始 FC'</th><th>电路见证 FC̃'</th><th>幂次权重 λ_i</th></tr>
+              <tr><th>槽位 $i$</th><th>公开承诺 $P_{t,i}$</th><th>原始 $\\FC'$</th><th>电路见证 $\\tilde{\\FC}'$</th><th>幂次 $\\lambda_i = r_t^i$</th></tr>
             </thead>
             <tbody>
               ${PEDERSEN_FIXTURE.rows.map((r, i) => {
@@ -375,33 +372,41 @@ window.VC.PEDERSEN = (function () {
             </tbody>
           </table>
 
-          <h4 style="margin:12px 0 6px;font-size:0.86rem;color:var(--xdu-blue);">两阶段转录与唯一 16 基点等式比对（真实 254 位 Pallas 阶）</h4>
-          <table class="kv-table">
-            <tr><th>公开清单摘要 B_t</th><td><div class="hex-line">0x${sim.manifestB.slice(0, 24)}…</div></td></tr>
-            <tr><th>Phase 1 见证承诺 cm(Z̃_t)</th><td><div class="hex-line">${state.phase1Enabled ? `0x${sim.cmWit.slice(0, 24)}…` : "（已关闭 —— 未写入挑战转录！）"} ${state.phase1Enabled && sim.cmWit !== sim.cmOrig ? "<strong style='color:#af2125'>[已变化]</strong>" : ""}</div></td></tr>
-            <tr><th>派生单挑战 r_t</th><td><div class="hex-line">${shortHex(sim.rUsed)} ${sim.rUsed !== sim.rHonest ? "<strong style='color:#af2125'>[挑战已重算，抵消失效]</strong>" : ""}</div></td></tr>
-            <tr><th>公开侧 P_t* = Σ r_t^i P_{t,i}</th><td><div class="hex-line">${shortHex(sim.pStarPublic)}</div></td></tr>
-            <tr><th>电路侧 β_t*G₀ + Σ z*_d G_d</th><td><div class="hex-line">${shortHex(sim.pStarCircuit)}</div></td></tr>
+          <table class="kv-table" style="margin-top:8px;">
+            <tr><th>清单摘要 $B_t$</th><td><div class="hex-line">0x${sim.manifestB.slice(0, 28)}…</div></td></tr>
+            <tr><th>Phase 1 $\\witnesscm{\\tilde{\\mathbf Z}_t}$</th><td><div class="hex-line">${state.phase1Enabled ? `0x${sim.cmWit.slice(0, 28)}…` : "（已关闭 —— 未进入挑战转录！）"} ${state.phase1Enabled && sim.cmWit !== sim.cmOrig ? "<strong style='color:#af2125'>[已变化]</strong>" : ""}</div></td></tr>
+            <tr><th>单挑战 $r_t$</th><td><div class="hex-line">${shortHex(sim.rUsed)} ${sim.rUsed !== sim.rHonest ? "<strong style='color:#af2125'>[重派生，抵消失效]</strong>" : ""}</div></td></tr>
+            <tr><th>偏差多项式求值 $\\Delta_5(r_t)$</th><td><div class="hex-line">${fullHex(sim.delta5Eval)} ${sim.delta5Eval === 0n ? (state.scenario === "cancel_attack" ? "<strong style='color:#c26a0a'>[= 0 抵消成功!]</strong>" : "<strong style='color:#117a53'>[= 0 无偏差]</strong>") : "<strong style='color:#af2125'>[≠ 0 篡改暴露]</strong>"}</div></td></tr>
+            <tr><th>公开侧 $P_t^\\star$</th><td><div class="hex-line">${shortHex(sim.pStarPublic)}</div></td></tr>
+            <tr><th>电路侧 $\\pedcommit(\\mathbf z_t^\\star; \\beta_t^\\star)$</th><td><div class="hex-line">${shortHex(sim.pStarCircuit)}</div></td></tr>
           </table>
-          <div style="font-size:0.75rem;color:var(--ink-500);margin-top:6px;">
-            注：浏览器使用真实 Pallas 素数阶 q_G (254-bit) 与同构 Pedersen 群算术演示；Rust 椭圆曲线点级复核可在仓库中执行 <code>python3 report_plan/check/run.py</code>。
-          </div>
+
+          <details class="hardcore-details">
+            <summary>展开查看全部 15 维聚合标量 $(z_{t,1}^\\star, \\dots, z_{t,15}^\\star)$ 与聚合致盲 $\\beta_t^\\star$（254 位十六进制）</summary>
+            <table class="data-table" style="margin-top:6px;">
+              <thead><tr><th>坐标</th><th>电路聚合标量 $z_{t,d}^\\star \\pmod{q_{\\mathbb G}}$</th><th>与真实值差 $\\Delta_d(r_t)$</th></tr></thead>
+              <tbody>
+                <tr><td>$\\beta_t^\\star$</td><td><code>${shortHex(sim.betaStar)}</code></td><td><code>0x0</code></td></tr>
+                ${PEDERSEN_FIXTURE.coordNames.map((cn, d) => {
+                  const dd = modQ(sim.zStar[d] - sim.zStarTrue[d]);
+                  return `<tr class="${dd !== 0n ? "row-tampered" : ""}"><td>$${cn}$</td><td><code>${shortHex(sim.zStar[d])}</code></td><td><code>${dd === 0n ? "0x0" : shortHex(dd)}</code></td></tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </details>
         </div>
-        ${renderHomomorphicCard()}
+        ${renderRightStack()}
       `;
+      typeset(container);
     }
 
-    // 绑定 12 个月同态按钮
     const chips = document.getElementById("ped-month-chips");
     if (chips) {
       chips.querySelectorAll(".month-chip").forEach(btn => {
         btn.addEventListener("click", () => {
           const m = Number(btn.dataset.month);
-          if (state.selectedMonths.has(m)) {
-            if (state.selectedMonths.size > 1) state.selectedMonths.delete(m);
-          } else {
-            state.selectedMonths.add(m);
-          }
+          if (state.selectedMonths.has(m)) { if (state.selectedMonths.size > 1) state.selectedMonths.delete(m); }
+          else state.selectedMonths.add(m);
           renderAll();
         });
       });
@@ -413,9 +418,6 @@ window.VC.PEDERSEN = (function () {
     renderContent();
   }
 
-  function init() {
-    renderAll();
-  }
-
+  function init() { renderAll(); }
   return { init };
 })();
