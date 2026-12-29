@@ -26,7 +26,7 @@
 | 目录 | 对应仓库 | 当前状态 / 策略 | 内容说明 |
 |---|---|---|---|
 | `docs/` | 本仓库目录（GitHub Pages） | **已公开** | 零构建纯静态交互式方案演示网页（支持离线打开与在线访问） |
-| `verifiable-carbon-docs/` | [`verifiable-carbon-docs`](https://github.com/HunterChan-SR/verifiable-carbon-docs) | 整理中（暂私有，后续公开） | 研究方案汇报源码（LaTeX / TikZ）、架构矢量图与 Pallas + Merlin 密码学校验程序，自 `v3.1` 起通过 Releases 发布编译版 PDF |
+| `verifiable-carbon-docs/` | [`verifiable-carbon-docs`](https://github.com/HunterChan-SR/verifiable-carbon-docs) | 整理中（暂私有，后续公开） | 汇报与学位论文文档库：`slides/`（蓝版主汇报、红版 Diff 速览、架构矢量图与 Pallas + Merlin 复核程序）、`thesis/`（自 `v4` 起重构的硕士学位论文）及 `archive/`，自 `v3.1` 起通过 Releases 发布编译版 PDF |
 | `verifiable-carbon-experiments/` | [`verifiable-carbon-experiments`](https://github.com/HunterChan-SR/verifiable-carbon-experiments) | 整理中（暂私有，后续公开） | 官方电力排放因子复现、合成数据生成、零知识证明电路与工具链性能基准 |
 | `verifiable-carbon-agents-skill/` | `verifiable-carbon-agents-skill` | **长期私有 / 按需拉取** | 课题私有 AI 协作规范、学术写作体例与科研技能库（`.gitmodules` 设为 `update = none`，普通克隆自动跳过） |
 
