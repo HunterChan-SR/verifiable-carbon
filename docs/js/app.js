@@ -79,7 +79,7 @@ window.VC.APP = (function () {
           <p class="section-desc" style="margin-bottom:8px;">
             纯 Pedersen 聚合、Phase-1 防后挑战抵消、254 位跨月同态与双签结算批聚合已在 Rust（<code>pasta_curves</code> + <code>merlin</code>）复核程序全部通过：
           </p>
-          <div class="hex-line">python3 report_plan/check/run.py</div>
+          <div class="hex-line">python3 slides/report_plan/check/run.py</div>
           <ul style="font-size:0.8rem;color:var(--ink-700);padding-left:18px;margin:10px 0 0;line-height:1.6;">
             <li>四槽源承诺聚合：诚实通过 / $+0.01\\,\\mathrm{t}$ 篡改失败 / 后挑战抵消经 Phase 1 立即拦截</li>
             <li>原生 254 位排放精确等于 $43\\,120\\,\\mathrm{tCO_2}$，两月公开群加 $H_{11}+H_{12}$ 逐位相等</li>
