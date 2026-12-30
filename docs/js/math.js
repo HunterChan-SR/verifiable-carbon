@@ -41,7 +41,9 @@ window.VC.MATH = (function () {
     "\\signedobj": "\\langle #2 \\rangle_{#1}",
     "\\orgsk": "\\mathsf{sk}_{#1}",
     "\\orgpk": "\\mathsf{pk}_{#1}",
-    "\\orgsig": "\\mathsf{sig}_{#1}(#2)"
+    "\\orgsig": "\\mathsf{sig}_{#1}(#2)",
+    "\\regentry": "(\\mathit{id},\\mathit{org},a,\\mathit{mask},\\mathit{cap},m_0,m_1)",
+    "\\round": "\\mathrm{round}"
   };
 
   function tex(expr, displayMode) {

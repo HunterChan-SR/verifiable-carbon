@@ -276,7 +276,7 @@ window.VC.FLOW = (function () {
           <text x="${x + 227}" y="${y + 155}" text-anchor="middle" font-size="8.8" fill="#9A3412" font-weight="600">${svgLabel("F_{乙→丁} = 30")}</text>
         </g>
         ${showAdded
-          ? `<text x="${x + 18}" y="${y + 183}" font-size="9.5" font-weight="600" fill="#DC2626">${svgLabel("+ 31 节点承诺 C_{M} & 双签清单摘要 B_{S}")}</text>`
+          ? `<text x="${x + 18}" y="${y + 183}" font-size="9.5" font-weight="600" fill="#DC2626">${svgLabel("+ C_{M}, B_{S} · 市场化联署 & 显式对账 ZERO_DIFF")}</text>`
           : `<text x="${x + 18}" y="${y + 183}" font-size="9.3" fill="#787878">${svgLabel("统计跨省送电 F_{q→p} 与分类非化石电量 E_{g}")}</text>`}
       `;
     }
@@ -298,7 +298,7 @@ window.VC.FLOW = (function () {
       return `
         <text x="${x + 14}" y="${y + 44}" font-size="9.6" fill="#3F3F46">${svgLabel("用户侧购电核算：Em_{购电} = E_{购电} × EF_{用电}")}</text>
         ${showAdded
-          ? `<text x="${x + 14}" y="${y + 64}" font-size="9.5" font-weight="600" fill="#DC2626">${svgLabel("+ 独立重算 P_{t}^{★}, H_{yr} 并 VerifyZK 验 14 份证明")}</text>`
+          ? `<text x="${x + 14}" y="${y + 64}" font-size="9.2" font-weight="600" fill="#DC2626">${svgLabel("+ 查版本链并三态 VerifyZK（FULL / FACTORS_ONLY）")}</text>`
           : `<text x="${x + 14}" y="${y + 64}" font-size="9.2" fill="#787878">仅采用公告四位因子 f，无法公开复核计算</text>`}
       `;
     }
@@ -325,10 +325,10 @@ window.VC.FLOW = (function () {
         <rect x="${x + 218}" y="${y + 42}" width="194" height="58" rx="6" fill="#27272A" stroke="#52525B" stroke-width="0.9"></rect>
         <text x="${x + 226}" y="${y + 59}" font-size="9.6" font-weight="700" fill="#6EE7B7">${svgLabel("年度与披露 Π_{yr}, Π^{rel}")}</text>
         <text x="${x + 226}" y="${y + 74}" font-size="8.9" fill="#E4E4E7">${svgLabel("同态群加 H_{yr}, C_{grp} · 聚合 813 结算")}</text>
-        <text x="${x + 226}" y="${y + 89}" font-size="8.9" fill="#A1A1AA">${svgLabel("M-矩阵残差界 · 四位舍入 · 替代表 Y^{±}")}</text>
+        <text x="${x + 226}" y="${y + 89}" font-size="8.9" fill="#A1A1AA">${svgLabel("M-矩阵残差 · org 静态归并 · 替代表 Y^{±}")}</text>
 
         <rect x="${x + 14}" y="${y + 108}" width="${w - 28}" height="28" rx="6" fill="#312E81" stroke="#7B42FE" stroke-width="1"></rect>
-        <text x="${x + w / 2}" y="${y + 126}" text-anchor="middle" font-size="9.8" font-weight="600" fill="#FFFFFF">${svgLabel("40 因子 f + 细表 T_{pub} + 14 份证明 · 点击检视 F_{1}–F_{6} 约束")}</text>
+        <text x="${x + w / 2}" y="${y + 126}" text-anchor="middle" font-size="9.6" font-weight="600" fill="#FFFFFF">${svgLabel("40 因子 f + 可选细表 T_{pub}（三态核验） · 点击检视 F_{1}–F_{6}")}</text>
       `;
     }
 
@@ -345,7 +345,7 @@ window.VC.FLOW = (function () {
           <rect x="${x + 544}" y="${y + 12}" width="92" height="20" rx="10" fill="#FFFFFF" stroke="#D8C8FF"></rect>
           <text x="${x + 590}" y="${y + 25.5}" text-anchor="middle" font-size="9.2" font-weight="600" fill="#5B21B6">第三方见证</text>
           <text x="${x + 650}" y="${y + 25.5}" font-size="9.5" font-weight="600" fill="#0E8A5F">${svgLabel("≥ 3/4 独立验只追加一致性 VerifyCons 后联署 STH_{h}")}</text>
-          <text x="${x + 14}" y="${y + 52}" font-size="9.6" fill="#52525B">${svgLabel("公开锚定：规范 v, σ, C_{Θ} · 名录 h_{R}, h_{cap} · 月清单 B_{t}, 回执根 r^{rcp}_{t} · 双签 B_{S}, C_{M}, C_{trade} · 跨月同态 H_{yr}, C_{grp} · 发布包 h_{pkg} · 抽检种子 seed_{t}")}</text>
+          <text x="${x + 14}" y="${y + 52}" font-size="9.3" fill="#52525B">${svgLabel("公开锚定：v, σ, C_{Θ} · h_{R}(含 org) · B_{t}, r^{rcp}_{t} · B_{S}(对账/联署), C_{M}, C_{trade} · AuditSummary_{t}, ReleaseStatus, table_status · h_{pkg}, seed_{t}")}</text>
         </g>
       `;
     }
@@ -525,7 +525,7 @@ window.VC.FLOW = (function () {
             <g class="actor-node" id="present-log-cta" style="cursor:pointer;">
               <rect x="18" y="616" width="1144" height="68" rx="10" fill="#FAFAFA" stroke="#D4D4D8" stroke-width="1.1" stroke-dasharray="6 4"></rect>
               <text x="590" y="646" text-anchor="middle" font-size="11.5" font-weight="600" fill="#52525B">现行体系无透明日志与公开密码学核验底座</text>
-              <text x="590" y="666" text-anchor="middle" font-size="10" fill="#7B42FE" font-weight="600">点击此处或上方「本方案可验证体系（增量对照）」原地叠加纯 Pedersen 承诺、双签结算与 14 份 ZK 证明 →</text>
+              <text x="590" y="666" text-anchor="middle" font-size="10" fill="#7B42FE" font-weight="600">点击此处或上方「本方案可验证体系（增量对照）」原地叠加 Pedersen 向量承诺、双签结算对账与三态 ZK 核验 →</text>
             </g>
           `;
         }
@@ -818,12 +818,12 @@ window.VC.FLOW = (function () {
         </div>
         ${roleNote}
         <div class="inspector-block block-diff">
-          <h4>四处核心增量切入点</h4>
+          <h4>四处核心增量与 v4.8 协议加固（I1–I4）</h4>
           <table class="kv-table">
-            <tr><th>发电 & 平台</th><td>逐槽 15 维 Pedersen 承诺 $P_{t,i}$ + 受理/包含双回执树，防止漏收与掉包。</td></tr>
-            <tr><th>电网 & 交易</th><td>813 笔买卖双签 3 维承诺 $P_k^{\\rm set}$ + 矩阵 $C_M$ + $C_{\\rm trade}$，消除单方虚报送电。</td></tr>
-            <tr><th>核算机构</th><td>Phase-1 绑定 + 单挑战幂次聚合 + 跨月同态 $H_{\\rm yr},C_{\\rm grp}$，产出 $\\Pi_t,\\Pi_{\\rm yr},\\Pi^{\\rm rel}$。</td></tr>
-            <tr><th>底部日志底座</th><td>RFC 9162 四方见证（$\\ge 3/4$ 联署 $\\mathrm{STH}_h$）+ 联合随机种子驱动 $F_{\\rm aud}$ 抽检。</td></tr>
+            <tr><th>发电 & 平台</th><td>逐槽 15 维 Pedersen 承诺 $P_{t,i}$ + 双回执树；名录 $\\mathcal R$ 增 20 位法人字段 $\\mathit{org}$（TC-2）。</td></tr>
+            <tr><th>电网 & 交易</th><td>813 笔双签承诺 $P_k^{\\rm set}$ + 原件独立异议 + 显式 <code>ZERO_DIFF</code> 对账 + 市场化子集联署（TC-1）。</td></tr>
+            <tr><th>核算 & 披露</th><td>Phase-1 绑定 + 跨月同态 $H_{\\rm yr},C_{\\rm grp}$；D1 静态 $\\mathit{org}$ 归并去重；极端场景独立停发细表（TC-2/TC-4）。</td></tr>
+            <tr><th>日志 & 核验</th><td>RFC 9162 $\\ge 3/4$ 联署；增 <code>AuditSummary_t</code>、跨四位舍入界 <code>ReleaseStatus</code> 替代链与三态核验器（TC-3/TC-4）。</td></tr>
           </table>
         </div>
         <div class="inspector-block">

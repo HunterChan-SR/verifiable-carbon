@@ -170,28 +170,47 @@ window.VC.PLAINTEXT = (function () {
       return Object.assign({}, nf, { ok: lhs <= mid && mid < rhs, lhs, mid, rhs });
     });
 
-    // --- F6 ---
-    const cellTotalE = Math.round(emA1Ton / (state.sdcTop1Share / 100));
-    const y1 = Math.round(cellTotalE * (state.sdcTop1Share / 100));
-    const restShare = Math.max(0, 100 - state.sdcTop1Share);
-    const y2 = state.sdcNUnits >= 2 ? Math.round(cellTotalE * (restShare * 0.55 / 100)) : 0;
+    // --- F6（含 v4.8 I2 法人 org 静态归并去重 & I4 三态细表停发语义） ---
+    const nSlots = state.sdcNUnits;
+    const nOrgs = Math.max(1, Math.min(state.sdcNOrgs, nSlots));
+    state.sdcNOrgs = nOrgs;
+    const slotsPerTopOrg = Math.max(1, nSlots - nOrgs + 1);
+    const orgTop1Share = nOrgs === 1 ? 100 : state.sdcTop1Share;
+    const slotTop1Share = Math.round(orgTop1Share / slotsPerTopOrg);
+
+    const effN = state.sdcGranularity === "org" ? nOrgs : nSlots;
+    const effTop1Share = state.sdcGranularity === "org" ? orgTop1Share : slotTop1Share;
+
+    const cellTotalE = Math.round(emA1Ton / (orgTop1Share / 100));
+    const y1 = Math.round(cellTotalE * (effTop1Share / 100));
+    const restShare = Math.max(0, 100 - effTop1Share);
+    const y2 = effN >= 2 ? Math.round(cellTotalE * (effN === 2 ? restShare : restShare * 0.55) / 100) : 0;
     const yRest = Math.max(0, cellTotalE - y1 - y2);
 
-    const trigN = state.sdcNUnits < state.sdcNMin;
+    const trigN = effN < state.sdcNMin;
     const trigDom = 100 * y1 > state.sdcKappa * cellTotalE;
     const trigProt = 100 * yRest < state.sdcEtaProt * y1;
     const isSensitive = trigN || trigDom || trigProt;
+
+    // 同步计算 v4.8 法人归并口径下的真实敏感判定，用于演示 TC-2 槽位粒度泄露
+    const orgY1 = Math.round(cellTotalE * (orgTop1Share / 100));
+    const orgRestShare = Math.max(0, 100 - orgTop1Share);
+    const orgY2 = nOrgs >= 2 ? Math.round(cellTotalE * (nOrgs === 2 ? orgRestShare : orgRestShare * 0.55) / 100) : 0;
+    const orgYRest = Math.max(0, cellTotalE - orgY1 - orgY2);
+    const orgSensitive = (nOrgs < state.sdcNMin) || (100 * orgY1 > state.sdcKappa * cellTotalE) || (100 * orgYRest < state.sdcEtaProt * orgY1);
+    const tc2Leakage = state.sdcGranularity === "slot" && orgSensitive && !isSensitive;
 
     const wProt = Math.max(0, Math.ceil((state.sdcEtaProt * y1 - 100 * yRest) / 100));
     const wRel = Math.ceil((state.sdcEtaRel * cellTotalE) / 100);
     const widthReq = Math.max(wProt, wRel);
 
     const naiveHalfSpan = Math.round(cellTotalE * 0.24);
-    const factorClampedSpan = state.sdcNUnits <= 7 && state.sdcNMin >= 10
+    const factorClampedSpan = nOrgs <= 7 && state.sdcNMin >= 10
       ? Math.round(cellTotalE * 0.022)
       : Math.round(cellTotalE * 0.145);
     const effectiveSpan = state.sdcIncludeFactor ? factorClampedSpan : naiveHalfSpan;
     const twinTablePass = !isSensitive || (effectiveSpan >= widthReq);
+    const verifyStatus = twinTablePass ? "ACCEPT_FULL" : "ACCEPT_FACTORS_ONLY";
 
     return {
       fcInt, ncvInt, ofInt, genInt, cValInt, zC, S11_0, Q11_0,
@@ -199,8 +218,9 @@ window.VC.PLAINTEXT = (function () {
       S_jia_yr, D_em_kg, e_jia_kg, roundCheckOk, emJiaMt, emYiMt, emBingMt, emTotalMt,
       pairs, N, E, D, margins, rhoExt, A, Ainv, cVec, xHat, psi, Lbound, Ubound, maxPerturb,
       tierCfg, rounding, nationalFactors,
-      cellTotalE, y1, y2, yRest, trigN, trigDom, trigProt, isSensitive,
-      wProt, wRel, widthReq, naiveHalfSpan, factorClampedSpan, effectiveSpan, twinTablePass
+      nSlots, nOrgs, slotsPerTopOrg, orgTop1Share, slotTop1Share, effN, effTop1Share,
+      cellTotalE, y1, y2, yRest, trigN, trigDom, trigProt, isSensitive, orgSensitive, tc2Leakage,
+      wProt, wRel, widthReq, naiveHalfSpan, factorClampedSpan, effectiveSpan, twinTablePass, verifyStatus
     };
   }
 
@@ -211,7 +231,7 @@ window.VC.PLAINTEXT = (function () {
       { id: "F3", code: "$F_3$", zk: "A3–A4", name: "双签结算与净送电", val: `D=[${res.D.join(",")}]` },
       { id: "F4", code: "$F_4$", zk: "A5 (构造)", name: "M-矩阵联立求解", val: `x̂甲=${res.xHat[0].toFixed(6)}` },
       { id: "F5", code: "$F_5$", zk: "A5–A7", name: "残差界与四位舍入", val: res.rounding[0].locked ? `锁定 ${res.rounding[0].f4.toFixed(4)}` : "⚠ 甲省跨界" },
-      { id: "F6", code: "$F_6$", zk: "D1–D5", name: "统计披露防逆推", val: res.twinTablePass ? (res.isSensitive ? "抑制且过宽检" : "非敏可直接公开") : "⛔ 触发拒发" },
+      { id: "F6", code: "$F_6$", zk: "D1–D5", name: "企业级披露与三态停发", val: res.tc2Leakage ? "⚠ TC-2 槽位泄露" : (res.twinTablePass ? (res.isSensitive ? "抑制 · ACCEPT_FULL" : "公开 · ACCEPT_FULL") : "停发 · FACTORS_ONLY") },
       { id: "Faud", code: "$F_{\\rm aud}$", zk: "S1–S3", name: "支线：热耗与抽检", val: res.isHeatAlarm ? `⚠ 热耗 ${res.heatRate.toFixed(2)} 报警` : `正常 ${res.heatRate.toFixed(2)}`, audit: true }
     ];
 
@@ -285,20 +305,32 @@ window.VC.PLAINTEXT = (function () {
       </div>
 
       <div class="control-group">
-        <div class="control-group-title">④ $F_6$ 统计披露参数</div>
+        <div class="control-group-title">④ $F_6$ 统计披露与 TC-2 / TC-4 演练</div>
         <div class="slider-item">
-          <div class="slider-head"><span>头企占比 $y_1/Y$</span><span class="slider-val">${state.sdcTop1Share}%</span></div>
+          <div class="slider-head"><span>计数粒度（I2 / TC-2）</span><span class="slider-val">${state.sdcGranularity === "org" ? "v4.8 法人 $\\mathit{org}$" : "v3.5 机组槽位"}</span></div>
+          <div class="seg-control">
+            <button class="seg-btn ${state.sdcGranularity === "org" ? "active" : ""}" data-gran="org">v4.8 法人归并</button>
+            <button class="seg-btn ${state.sdcGranularity === "slot" ? "active" : ""}" data-gran="slot">v3.5 按槽计数</button>
+          </div>
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>头企归并占比 $y_1^{\\rm org}/Y$</span><span class="slider-val">${res.orgTop1Share}%</span></div>
           <input type="range" id="sl-top1" min="30" max="88" step="2" value="${state.sdcTop1Share}" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span>贡献槽数 $N_c$（门槛 ${state.sdcNMin}）</span><span class="slider-val">${state.sdcNUnits} 家</span></div>
-          <input type="range" id="sl-nunits" min="2" max="12" step="1" value="${state.sdcNUnits}" />
+          <div class="slider-head"><span>机组槽数 $N_c^{\\rm slot}$</span><span class="slider-val">${res.nSlots} 槽</span></div>
+          <input type="range" id="sl-nunits" min="2" max="12" step="1" value="${res.nSlots}" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>独立法人数 $N_c^{\\rm org}$（门槛 ${state.sdcNMin}）</span><span class="slider-val">${res.nOrgs} 企</span></div>
+          <input type="range" id="sl-norgs" min="1" max="${res.nSlots}" step="1" value="${res.nOrgs}" />
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
           <button class="role-chip ${state.sdcIncludeFactor ? "active" : ""}" id="btn-toggle-sdc-factor">
             ${state.sdcIncludeFactor ? "✓ 联合省级因子约束" : "✗ 忽略省级因子约束"}
           </button>
-          <button class="role-chip" id="btn-hainan-preset">海南 7 企拒发示例</button>
+          <button class="role-chip" id="btn-tc2-preset">TC-2 槽位错配示例</button>
+          <button class="role-chip" id="btn-hainan-preset">TC-4 海南停发示例</button>
         </div>
       </div>
     `;
@@ -315,9 +347,13 @@ window.VC.PLAINTEXT = (function () {
     bindSlider("sl-q31", "qBingToJia", Number);
     bindSlider("sl-top1", "sdcTop1Share", Number);
     bindSlider("sl-nunits", "sdcNUnits", Number);
+    bindSlider("sl-norgs", "sdcNOrgs", Number);
 
     el.querySelectorAll("[data-cmode]").forEach(btn => {
       btn.addEventListener("click", () => { state.carbonMode = Number(btn.dataset.cmode); renderAll(); });
+    });
+    el.querySelectorAll("[data-gran]").forEach(btn => {
+      btn.addEventListener("click", () => { state.sdcGranularity = btn.dataset.gran; state.activeStage = "F6"; renderAll(); });
     });
     el.querySelectorAll("[data-tier]").forEach(btn => {
       btn.addEventListener("click", () => { state.tier = btn.dataset.tier; state.activeStage = "F5"; renderAll(); });
@@ -325,8 +361,11 @@ window.VC.PLAINTEXT = (function () {
     document.getElementById("btn-toggle-sdc-factor").addEventListener("click", () => {
       state.sdcIncludeFactor = !state.sdcIncludeFactor; state.activeStage = "F6"; renderAll();
     });
+    document.getElementById("btn-tc2-preset").addEventListener("click", () => {
+      state.sdcNUnits = 3; state.sdcNOrgs = 2; state.sdcNMin = 3; state.sdcTop1Share = 68; state.sdcGranularity = "slot"; state.sdcIncludeFactor = true; state.activeStage = "F6"; renderAll();
+    });
     document.getElementById("btn-hainan-preset").addEventListener("click", () => {
-      state.sdcNUnits = 7; state.sdcNMin = 10; state.sdcTop1Share = 48; state.sdcIncludeFactor = true; state.activeStage = "F6"; renderAll();
+      state.sdcNUnits = 7; state.sdcNOrgs = 7; state.sdcNMin = 10; state.sdcTop1Share = 48; state.sdcGranularity = "org"; state.sdcIncludeFactor = true; state.activeStage = "F6"; renderAll();
     });
   }
 
@@ -465,6 +504,11 @@ window.VC.PLAINTEXT = (function () {
             <div class="kpi-box"><div class="kpi-label">丙省 $\\rho_{\\text{丙}}$ / 上界</div><div class="kpi-value">${(res.rhoExt[2]*100).toFixed(1)}%</div><div class="kpi-sub">无双签最大可偏 $\\pm ${res.maxPerturb[2].toFixed(4)}$</div></div>
           </div>
           <div class="proof-sketch">2021 实测：北京外电占比 $\\rho=61.8\\%$（理论上界 $0.447$），仅靠年鉴+直流约束仍可被单方压低 $0.1456\\,\\mathrm{kgCO_2/kWh}$；引入 $\\Lambda=0$ 双签结算约束后，省际矩阵扰动降为 $0$。</div>
+        </div>
+
+        <div class="theorem-box" style="margin-top:8px;">
+          <div class="theorem-title"><span>v4.8 协议加固（I1 / TC-1）：防年鉴容差窗内静默漏记的三层对账闭环</span><span class="tag-badge tag-purple">电路 A3 零改动</span></div>
+          双签可防篡改，但若电网在年鉴容差窗（区域间 $\\pm 2\\%$、跨区直流 $\\pm 8\\%$）内静默漏记子集 $\\Delta J_S\\ne\\emptyset$ 仍可能通过电路。v4.8 增设三层日志闭环：（1）<strong>双签原件独立异议权</strong>：买卖任一方凭已签原件 $P_k^{\\rm set}$ 可直接向日志举证漏收，不依赖电网回执；（2）<strong>封账前显式对账状态</strong>：有限个省级交易/调度节点登记 <code>ZERO_DIFF / OPEN_DIFF</code> 区分无差与静默；（3）<strong>分口径权责联署</strong>：电力交易机构联署标定市场化子集 $J_S^{\\rm mkt}\\subseteq J_S$，非市场化计划潮流另列对账主体。
         </div>
       `;
       typeset(el);
@@ -639,36 +683,46 @@ window.VC.PLAINTEXT = (function () {
       const pctReq = ((res.widthReq / res.cellTotalE) * 100).toFixed(1);
       const pctSpan = ((res.effectiveSpan / res.cellTotalE) * 100).toFixed(1);
       el.innerHTML = `
-        <h3 class="section-heading">$F_6$：统计披露控制（SDC）、保护宽度与联合省级因子替代表约束</h3>
-        <p class="section-desc">按分组键 $c=(a,\\mathit{cap},m)$ 生成公开细表 $\\pubtable$。为防止外部结合已发布的 30 个四位省级因子 $\\mathbf f$ 逆推敏感格燃料量，电路验证每个敏感格的每种统计量均存在可行上下替代表 $Y^-, Y^+$。</p>
+        <h3 class="section-heading">$F_6$：企业级 $\\mathit{org}$ 统计披露控制（I2 / TC-2）与独立停发三态核验（I4 / TC-4）</h3>
+        <p class="section-desc">按分组键 $c=(a,\\mathit{cap},m)$ 生成公开细表 $\\pubtable$。v4.8 在 D1 对内部格与边际格统一按公开名录字段 $\\mathit{org}$ 静态归并去重计数，并在极端保护不可行场景下支持经审计复核的独立停发（<code>table_status=WITHHELD</code>）。</p>
+
+        ${res.tc2Leakage ? `
+          <div class="verdict-banner verdict-fail" style="margin-bottom:10px;">
+            <div class="verdict-icon">⚠️</div>
+            <div>
+              <strong>触发 TC-2 槽位—法人粒度泄露漏洞（v3.5 旧口径缺陷）</strong>
+              <div style="font-size:0.79rem;margin-top:2px;">当前格含 ${res.nSlots} 台机组槽位，但仅归属 <strong>${res.nOrgs} 家独立法人 $\\mathit{org}$</strong>（小于门槛 $N_{\\min}=${state.sdcNMin}$），头企归并占比实达 ${res.orgTop1Share}%。旧版按槽位计数误判为“非敏感放行”，在左侧切回 <strong>「v4.8 法人归并」</strong> 即可立即拦截。</div>
+            </div>
+          </div>
+        ` : ""}
 
         <div class="formula-box">
-          <div class="eq-header"><span>敏感指示函数、整数保护宽度与装机容量物理上界</span><span class="eq-tag">对应约束 D2–D4</span></div>
+          <div class="eq-header"><span>法人 $\\mathit{org}$ 静态归并去重、企业级敏感判定与整数保护宽度</span><span class="eq-tag">对应约束 D1–D4（TC-2）</span></div>
+          ${tex(`(Q^{\\rm yr}_{c,e},\\,\\FC^{\\rm yr}_{c,e}) = \\sum_{i\\in c,\\,\\mathit{org}(i)=e}(Q^{\\rm yr}_i,\\,\\FC^{\\rm yr}_i),\\qquad N_c = \\sum_e \\mathbf 1\\{\\FC^{\\rm yr}_{c,e}>0\\}`, true)}
           ${tex(`s_c = \\mathbf 1\\!\\left\\{N_c < N_{\\min} \\lor \\bigvee_{d\\in\\{\\text{热},\\text{燃}\\}}\\bigl(100y_{1,d}>\\kappa Y_d \\lor 100 Y_{{\\rm rest},d}<\\eta_{\\rm prot}y_{1,d}\\bigr)\\right\\}`, true)}
-          ${tex(`W = \\left\\lceil\\max\\!\\left(0,\\,\\frac{\\eta_{\\rm prot}y_1-100Y_{\\rm rest}}{100 d_{\\rm unit}},\\,\\frac{\\eta_{\\rm rel}y_{\\rm pub}}{100}\\right)\\right\\rceil,\\qquad W_E = \\left\\lceil\\frac{W_H E}{H}\\right\\rceil`, true)}
-          ${tex(`\\overline H_c = \\lfloor 105\\,120 K_c\\rfloor,\\qquad \\overline E_c = \\lfloor 10\\,512 K_c\\rfloor`, true)}
+          ${tex(`W = \\left\\lceil\\max\\!\\left(0,\\,\\frac{\\eta_{\\rm prot}y_1-100Y_{\\rm rest}}{100 d_{\\rm unit}},\\,\\frac{\\eta_{\\rm rel}y_{\\rm pub}}{100}\\right)\\right\\rceil,\\qquad \\overline H_c = \\lfloor 105\\,120 K_c\\rfloor,\\quad \\overline E_c = \\lfloor 10\\,512 K_c\\rfloor`, true)}
         </div>
 
         <div class="kpi-row kpi-4">
-          <div class="kpi-box ${res.trigN ? "kpi-bad" : "kpi-ok"}">
+          <div class="kpi-box ${res.trigN ? "kpi-bad" : (res.tc2Leakage ? "kpi-warn" : "kpi-ok")}">
             <div class="kpi-label">门槛 $N_c \\ge N_{\\min}$</div>
             <div class="kpi-value">${res.trigN ? "触发敏感" : "通过"}</div>
-            <div class="kpi-sub">${state.sdcNUnits} vs ${state.sdcNMin}</div>
+            <div class="kpi-sub">${state.sdcGranularity === "org" ? `法人 ${res.effN}` : `槽位 ${res.effN}（实仅 ${res.nOrgs} 企）`} vs ${state.sdcNMin}</div>
           </div>
           <div class="kpi-box ${res.trigDom ? "kpi-bad" : "kpi-ok"}">
             <div class="kpi-label">支配 $100y_1\\le \\kappa Y$</div>
             <div class="kpi-value">${res.trigDom ? "触发敏感" : "通过"}</div>
-            <div class="kpi-sub">${state.sdcTop1Share}% vs ${state.sdcKappa}%</div>
+            <div class="kpi-sub">${res.effTop1Share}% vs ${state.sdcKappa}%</div>
           </div>
           <div class="kpi-box ${res.trigProt ? "kpi-bad" : "kpi-ok"}">
             <div class="kpi-label">$p\\%$ 规则 $100Y_{\\rm rest}$</div>
             <div class="kpi-value">${res.trigProt ? "触发敏感" : "通过"}</div>
             <div class="kpi-sub">余项 ${res.yRest.toLocaleString()} t</div>
           </div>
-          <div class="kpi-box ${res.twinTablePass ? "kpi-ok" : "kpi-bad"}">
-            <div class="kpi-label">准入判定</div>
-            <div class="kpi-value">${res.twinTablePass ? "允许发布" : "⛔ 拒绝发布"}</div>
-            <div class="kpi-sub">需 $\\pm ${pctReq}\\%$，实达 $\\pm ${pctSpan}\\%$</div>
+          <div class="kpi-box ${res.twinTablePass ? (res.tc2Leakage ? "kpi-bad" : "kpi-ok") : "kpi-warn"}">
+            <div class="kpi-label">v4.8 三态核验输出</div>
+            <div class="kpi-value" style="font-size:0.86rem;"><code>${res.verifyStatus}</code></div>
+            <div class="kpi-sub">${res.twinTablePass ? `需 $\\pm ${pctReq}\\%$，实达 $\\pm ${pctSpan}\\%$` : `细表停发（旧二值核验会误 REJECT）`}</div>
           </div>
         </div>
 
@@ -701,8 +755,9 @@ window.VC.PLAINTEXT = (function () {
         </div>
 
         <div class="theorem-box" style="margin-top:6px;">
-          <div class="theorem-title"><span>替代表可行域线性系统（D4 & D5）</span><span class="tag-badge tag-public">2021 实测：计入因子后 5 批 0 漏保护</span></div>
-          对每个敏感格 $c$ 与统计量 $d\\in\\{\\text{热},\\text{燃},\\text{排}\\}$，存在整数表 $Y^-, Y^+$ 满足：（i）未抑制格 $Y^\\pm_j = y_{{\\rm pub},j}$；（ii）所有边际格等于其成员格之和；（iii）$0\\le Y^\\pm_j\\le\\overline Y_j$；（iv）各省内部格排放和与已发布四位因子 $\\mathbf f$ 诱导的省级排放区间相容；（v）$Y^-_{c,d}\\le y_{{\\rm pub},c,d}-W_{c,d}$ 且 $Y^+_{c,d}\\ge y_{{\\rm pub},c,d}+W_{c,d}$。
+          <div class="theorem-title"><span>集团敏感性实证与跨修订版旧细表叠加边界（TC-2 & TC-4）</span><span class="tag-badge tag-public">2021 实测</span></div>
+          （1）<strong>归属粒度实证（I2）</strong>：2021 合成基准 2,225 单元按企业级构造，计入省级因子后 5 批保护不足均为 0 项；若按合成发电集团归并，$N_{\\min}=3$ 时抑制格由 121 增至 129（排放占比 $6.92\\%\\to 7.77\\%$），$N_{\\min}=5$ 时海南触发保护不可行。<br/>
+          （2）<strong>细表独立停发与跨版 LP（I4）</strong>：海南 $N_{\\min}=10$ 时因子与公开电量将排放夹逼在 $[-2.3\\%,+2.1\\%]$ 内，发布部门经授权审计复核后签发 <code>table_status=WITHHELD</code>，核验器跳过 $\\Pi^{\\rm rel}$ 并返回 <code>ACCEPT_FACTORS_ONLY</code>；若首版已公开细表 $\\pubtable^{(0)}$，修订版 $\\mathit{rev}\\ge 1$ 须在联合可行集 $\\mathcal T(\\pubtable^{(0)},\\mathbf f^{(1)})$ 上由外部线性规划量化残余保护宽度。
         </div>
       `;
       typeset(el);
@@ -739,8 +794,10 @@ window.VC.PLAINTEXT = (function () {
       </div>
 
       <div class="theorem-box">
-        <div class="theorem-title"><span>单条核查与错报处置协议</span><span class="tag-badge tag-proof">不牵连未抽中企业隐私</span></div>
-        核查技术服务机构到厂直接核对单槽承诺开口 $\\pedopen(P_{t,i}, \\slotfields_{t,i}, \\beta_{t,i}) = 1$ 后复测留样；受托审计方在保密授权下复算报警与量化概率 $q_{u,t}=\\operatorname{round}_{\\rm even}(10^6\\pi_{u,t})$；查实错报保留原登记承诺并将更正项记入后续周期。
+        <div class="theorem-title"><span>v4.8 协议加固（I3 / TC-3）：办案进度摘要、四位发布值跳变修订与审计切分</span><span class="tag-badge tag-purple">四类电路零改动</span></div>
+        （1）<strong>三层职责精确切分</strong>：公开电路 $\\Pi^{\\rm sel}_t$ 仅验证“名单与已承诺概率一致”；概率生成规则与统计报警复算由授权审计方复核；现场核查方凭单条 $\\pedopen$ 验真后复测留样，省级按期向透明日志登记 <code>AuditSummary_t</code>（抽中、结案、逾期、查实与处置计数）。<br/>
+        （2）<strong>四位发布值跳变触发判据</strong>：合并所属年度全部已查实错报重算 40 项因子，当且仅当任一项四位实际发布值变化即签发修订包 <code>rev+1</code>（以 <code>ReleaseStatus(yr,rev)</code> 替代链明示旧包已被替代）：
+        ${tex(`\\exists\\, j\\in\\{1,\\dots,40\\},\\quad \\round_4(\\EF'_j) \\ne \\round_4(\\EF_j)\\quad\\text{（例：}0.556849\\to 0.556851\\text{ 跨半步界，}0.5568\\to 0.5569\\text{）}`, true)}
       </div>
     `;
     typeset(el);

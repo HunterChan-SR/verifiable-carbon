@@ -1,5 +1,5 @@
 /* ==========================================================================
-   统一形式化数据模型（与 report_plan v3.5 及两张完整系统结构示意图严格对齐）
+   统一形式化数据模型（与 report_plan v4.8 及两张完整系统结构示意图严格对齐）
    ========================================================================== */
 window.VC = window.VC || {};
 
@@ -19,8 +19,8 @@ window.VC.DATA = (function () {
       body: "254 位曲线友好标量域：月度 $\\Pi_t$（M1–M6）、年度 $\\Pi_{\\rm yr}$（A1–A7）、披露 $\\Pi^{\\rm rel}$（D1–D5）、抽检 $\\Pi^{\\rm sel}_t$（S1–S3）。"
     },
     {
-      title: "电路外日志与物理审计",
-      body: "SHA-256 + Ed25519 + RFC 9162 透明日志（四方 $\\ge 3/4$ 联署）；热耗异常检测与留样复测（$F_{\\rm aud}$）约束源头实物真实性。"
+      title: "电路外日志、修订链与三态核验",
+      body: "SHA-256 + Ed25519 + RFC 9162 透明日志（$\\ge 3/4$ 联署），登记 <code>AuditSummary_t</code>、<code>ReleaseStatus</code> 与 <code>table_status</code>；核验器按 <code>ACCEPT_FULL / ACCEPT_FACTORS_ONLY / REJECT</code> 三态输出。"
     }
   ];
 
@@ -45,27 +45,27 @@ window.VC.DATA = (function () {
       id: "exchange",
       name: "电力交易机构",
       shortSub: "市场申报 · 成交与结算依据",
-      addedTag: "+ 签发总量承诺 C_{trade}",
+      addedTag: "+ C_{trade} & 联署市场化子集 B_{S}",
       group: "market",
       x: 584, y: 16, w: 260, h: 56,
-      trust: "信任锚点（经授权核对非化石交易统计）",
+      trust: "信任锚点（经授权核对非化石交易与市场化跨省结算）",
       presentWork: "持交易申报、合同电量与关口计量，向经营主体和电网出具结算依据。",
-      addedWork: "核对各电网公司分类非化石交易统计 $E_g$，汇总全国交易总量 $E_{\\rm trade}=\\sum_g E_g$ 并签发 1 维 Pedersen 承诺 $C_{\\rm trade}$ 登记入日志。",
-      seesPlaintext: ["各电网分类交易电量 $E_g$ 与总量 $E_{\\rm trade}$", "市场化交易成交与结算依据"],
+      addedWork: "汇总全国非化石交易总量 $E_{\\rm trade}=\\sum_g E_g$ 并签发 1 维承诺 $C_{\\rm trade}$；同时对其组织的市场化跨省结算子集 $J_S^{\\rm mkt}\\subseteq J_S$ 联署 $B_S$（非市场化计划潮流另列对账主体，TC-1）。",
+      seesPlaintext: ["各电网分类交易电量 $E_g$ 与总量 $E_{\\rm trade}$", "市场化跨省交易成交与结算子集 $J_S^{\\rm mkt}$"],
       hiddenFrom: ["发电企业煤质/煤耗明细与保密披露规则 $\\Theta$"]
     },
     {
       id: "traders",
       name: "跨省结算买卖双方",
       shortSub: "813 条双边台账 (a_k,b_k,t_k,Q_k)",
-      addedTag: "+ 共享盲因子双签 P_k^{set}",
+      addedTag: "+ 双签 P_{k}^{set} & 原件独立异议",
       group: "verifiable",
       proposedOnly: true,
       x: 896, y: 16, w: 266, h: 56,
       trust: "各自持账，不与电网同时三方合谋",
       presentWork: "现行模式下各自持有同一笔跨省交易结算台账，不向核算端提供密码学双签凭证。",
-      addedWork: "核对 $(a_k,b_k,t_k,Q_k)$ 一致后，以共享致盲 $\\beta_k^{\\rm set}$ 共同生成 3 维 Pedersen 承诺 $P_k^{\\rm set}$，分别以买/卖方身份签名交电网归集清单 $J_S$。",
-      seesPlaintext: ["己方参与的双边结算电量 $(a_k,b_k,t_k,Q_k)$ 与共享盲因子 $\\beta_k^{\\rm set}$"],
+      addedWork: "核对 $(a_k,b_k,t_k,Q_k)$ 后以共享致盲 $\\beta_k^{\\rm set}$ 共同生成并双签 3 维 Pedersen 承诺 $P_k^{\\rm set}$ 交电网归集清单 $J_S$；公示期若发现漏收，任一方仅凭双签原件即可独立向日志发起异议（不依赖电网受理回执，TC-1）。",
+      seesPlaintext: ["己方参与的双边结算电量 $(a_k,b_k,t_k,Q_k)$、共享盲因子 $\\beta_k^{\\rm set}$ 与双签原件"],
       hiddenFrom: ["他方交易明细、电厂燃料明细与全国汇总矩阵"]
     },
 
@@ -107,12 +107,12 @@ window.VC.DATA = (function () {
       id: "grid",
       name: "各省级电网",
       shortSub: "省际净送电矩阵 F_{q→p} · 境外净进口 E^{imp}_{k,p}",
-      addedTag: "+ 矩阵承诺 C_M & 双签清单摘要 B_S",
+      addedTag: "+ C_{M}, B_{S} & 封账显式对账公示",
       group: "grid",
       x: 340, y: 104, w: 504, h: 200,
-      trust: "电网可能单方虚报送电，受双签结算与年鉴窗口双约束",
+      trust: "电网可能单方虚报或漏记送电，受三层对账闭环与年鉴窗口约束",
       presentWork: "计量上网关口与省际送电量（甲/乙送端 → 丙/丁受端及境外净进口），统计各电网公司市场化非化石电量 $E_g$。",
-      addedWork: "归集买卖双方双签的 3 维结算承诺清单 $J_S$ 并对账；签署 31 节点送电矩阵承诺 $C_M$ 与结算清单摘要 $B_S$ 登记入日志，向核算机构授权交付开口。",
+      addedWork: "归集双签清单 $J_S$ 并公示对账，由应对账主体向日志登记显式对账确认 $\\mathsf{recon}\\in\\{\\mathtt{ZERO\\_DIFF},\\mathtt{OPEN\\_DIFF}\\}$；签署 31 节点矩阵承诺 $C_M$ 与摘要 $B_S$ 并向核算机构授权交付开口（TC-1）。",
       seesPlaintext: ["31 节点净送电矩阵 $\\nodeflows\\in\\mathbb Z_{\\ge 0}^{930}$ 与 $(E_{\\text{蒙东}},E_{\\text{蒙西}})$", "归集的双签结算开口 $(\\mathsf s_k,\\beta_k^{\\rm set})$ 与分类非化石交易量 $E_g$"],
       hiddenFrom: ["发电企业燃料/热值/含碳量明细与保密披露规则 $\\Theta$"]
     },
@@ -133,13 +133,13 @@ window.VC.DATA = (function () {
       id: "public",
       name: "外部使用方 / 公众",
       shortSub: "用户侧购电排放 Em_{购电} = E_{购电} × EF_{用电}",
-      addedTag: "+ VerifyZK 零明文验收 14 份证明",
+      addedTag: "+ 版本链 & 三态核验（FULL / FACTORS_ONLY / REJECT）",
       group: "external",
       x: 896, y: 224, w: 266, h: 80,
-      trust: "诚实核验但好奇（试图联合因子反推单企明细）",
+      trust: "诚实核验但好奇（试图联合因子与旧细表反推单企明细）",
       presentWork: "获取公告因子表 $\\mathbf f$，按年度、地区与交易口径选用 $\\EF_{\\text{用电}}$ 计算企业购电间接排放，无法复核计算过程。",
-      addedWork: "校验 $\\ge 3$ 方见证日志头 $\\mathrm{STH}_h$ 与清单签名，本地重建验证键 $\\widehat{\\mathsf{vd}}_{\\mathcal C}$，公开重算 $P_t^\\star, H_{\\rm yr}, C_{\\rm grp}, P_S^\\star$ 并调用 $\\zkverify$ 验收 14 份证明后采用因子。",
-      seesPlaintext: ["40 个四位因子 $\\mathbf f$ 与经保护细表 $\\pubtable$", "公开承诺清单 $J_t, J_S$、公开名录 $\\mathcal R$ 与 14 份证明"],
+      addedWork: "校验 $\\ge 3$ 方见证日志头 $\\mathrm{STH}_h$、最新 <code>ReleaseStatus(yr,rev)</code> 版本链、各期 <code>AuditSummary_t</code> 与清单签章；本地重建 $\\widehat{\\mathsf{vd}}_{\\mathcal C}$ 并按 <code>table_status</code> 输出三态结论（<code>ACCEPT_FULL</code> / <code>ACCEPT_FACTORS_ONLY</code> / <code>REJECT</code>，TC-3/TC-4）。",
+      seesPlaintext: ["40 个四位因子 $\\mathbf f$ 与可选细表 $\\pubtable$", "公开承诺清单 $J_t, J_S$、公开名录 $\\mathcal R$（含 $\\mathit{org}$）、日志状态与证明"],
       hiddenFrom: ["逐机组燃料/热值/含碳量、单笔结算电量、精确矩阵 $\\nodeflows$ 与保密规则 $\\Theta$"]
     },
 
@@ -202,26 +202,26 @@ window.VC.DATA = (function () {
       id: "prov_mee",
       name: "省级生态环境部门",
       shortSub: "辖区机组名录管理与核查组织",
-      addedTag: "+ 核送名录 h_R · 概率承诺 & 证明 Π^{sel}_t",
+      addedTag: "+ 名录(含 org) · Π^{sel}_{t} & AuditSummary_{t}",
       group: "carbon",
       x: 236, y: 434, w: 220, h: 66,
-      trust: "辖区名录核验与抽检概率保密管理方（受审计方复算监督）",
+      trust: "辖区名录核验与抽检概率保密管理方（概率规则与报警由授权审计方复核）",
       presentWork: "管理辖区重点排放单位名录，组织核查技术服务机构开展核查并经平台反馈结果。",
-      addedWork: "核送辖区机组登记项 $(id,a,mask,cap,m_0,m_1)$ 形成全国名录摘要 $\\rosterdigest$；每月事前登记保密抽检概率承诺 $P^\\pi_{t,u}$，据联合种子产出抽检证明 $\\Pi^{\\rm sel}_t$ 与名单 $L_t$。",
-      seesPlaintext: ["辖区机组名录、热耗报警与保密抽检概率 $q_{u,t}$"],
+      addedWork: "核送辖区机组登记项 $\\regentry$（含 20 位法人归属 $\\mathit{org}$）形成名录摘要 $\\rosterdigest$；每月登记概率承诺 $P^\\pi_{t,u}$、产出 $\\Pi^{\\rm sel}_t$ 与名单 $L_t$，并按期向日志登记办案进度 <code>AuditSummary_t</code>（TC-2/TC-3）。",
+      seesPlaintext: ["辖区机组名录（含 $\\mathit{org}$）、热耗报警、抽检概率 $q_{u,t}$ 与复测办案台账"],
       hiddenFrom: ["非辖区企业明文与全国送电矩阵明文"]
     },
     {
       id: "verifier",
       name: "核查技术服务机构",
       shortSub: "现场台账 · 关口计量 · 煤样复测",
-      addedTag: "+ 凭单条 VerifyOpen 验真复测",
+      addedTag: "+ 单条 VerifyOpen 复测 · 审计方复核规则",
       group: "carbon",
       x: 236, y: 526, w: 220, h: 66,
-      trust: "受托独立现场取证与留样复测机构",
+      trust: "受托独立现场取证与留样复测机构（审计方另行保密复核概率规则与停发理由）",
       presentWork: "受省级生态环境部门委托核对电厂燃料台账、关口计量与检测凭据并出具核查报告。",
-      addedWork: "仅针对公开抽中名单 $L_t$ 到厂核验单槽承诺开口 $\\pedopen(P_{t,i},\\slotfields_{t,i},\\beta_{t,i})=1$ 后委托复测留样，不牵连未抽中企业隐私。",
-      seesPlaintext: ["入选抽检名单 $L_t$ 机组的单槽开口、现场台账与留样复测数据"],
+      addedWork: "仅针对公开抽中名单 $L_t$ 到厂核验单槽承诺开口 $\\pedopen(P_{t,i},\\slotfields_{t,i},\\beta_{t,i})=1$ 后复测留样；抽检概率生成规则、统计报警复算与细表停发理由真实性由授权审计方保密复核登记（TC-3/TC-4）。",
+      seesPlaintext: ["入选名单 $L_t$ 机组的单槽开口、现场台账与留样复测数据（授权审计方另可保密复算规则）"],
       hiddenFrom: ["未抽中企业的保密月报与非辖区汇总"]
     },
 
@@ -271,25 +271,25 @@ window.VC.DATA = (function () {
       id: "publisher",
       name: "生态环境部、国家统计局·联合发布",
       shortSub: "组织年度测算并联合发布 40 个四位因子",
-      addedTag: "+ 签发 v, σ, C_Θ · 随因子公开核验包",
+      addedTag: "+ v, σ, C_{Θ} · table_status & ReleaseStatus",
       group: "gov",
       x: 824, y: 338, w: 338, h: 76,
       trust: "信任锚点（授权范围内诚实签署与发布）",
       presentWork: "组织开展年度电力排放因子测算，联合发布全国、区域、省级、扣除交易与化石能源共 40 个四位因子及计算说明。",
-      addedWork: "年初签发年度计算规范 $v$、群配置 $\\sigma$ 与保密披露规则 3 维 Pedersen 承诺 $C_\\Theta$；年底核准并随因子表同步公开发布细表 $\\pubtable$、公开清单与 14 份零知识证明核验包。",
-      seesPlaintext: ["规范 $v$、配置 $\\sigma$、公开界限与保密规则 $\\Theta=\\policytuple$（及盲因子 $\\beta_\\Theta$）", "最终 40 因子 $\\mathbf f$ 与经保护公开细表 $\\pubtable$"],
+      addedWork: "年初签发 $v,\\sigma,C_\\Theta$；年底签发细表状态位 <code>table_status</code> $\\in\\{\\mathtt{PUBLISHED},\\mathtt{WITHHELD}\\}$（保护不可行时经审计复核可独立停发细表，不阻断因子发布）及 <code>ReleaseStatus(yr,rev)</code>；合并当年查实更正若任一四位发布值跳变即发 <code>rev+1</code>（TC-3/TC-4）。",
+      seesPlaintext: ["规范 $v$、配置 $\\sigma$、公开界限与保密规则 $\\Theta=\\policytuple$（及盲因子 $\\beta_\\Theta$）", "最终 40 因子 $\\mathbf f$、可选细表 $\\pubtable$、<code>table_status</code> 与版本链"],
       hiddenFrom: ["无需逐笔持有全部发电企业的原始月报明文"]
     },
     {
       id: "calc",
       name: "国家气候战略中心等核算机构",
       shortSub: "宏观公式测算 → F_1–F_6 明文主干与零知识证明生成",
-      addedTag: "+ Phase-1/2 聚合 · 跨月同态 · 产出 Π_t, Π_{yr}, Π^{rel}",
+      addedTag: "+ Phase-1/2 聚合 · 跨月同态 · 企业级 org 披露",
       group: "core",
       x: 736, y: 442, w: 426, h: 150,
       trust: "获准读明文，但可能篡改参数或构造假见证（受 21 组 ZK 约束强制校验）",
       presentWork: "基于年鉴汇总量与电网交换数据，按官方宏观公式测算省内火电排放及全国、7 区域、30 省级共 40 个年度电力排放因子。",
-      addedWork: "获授权读取全年月报开口、双签结算开口、31 节点矩阵 $\\nodeflows$ 与 $\\Theta$；执行 $F_1\\text{–}F_6$ 明文主干，Phase 1 先绑定见证、Phase 2 单挑战聚合验证源/结算承诺，经跨月群加同态生成 $\\Pi_t, \\Pi_{\\rm yr}, \\Pi^{\\rm rel}$ 与发布包。",
+      addedWork: "获授权读取全年月报开口、双签结算开口、31 节点矩阵 $\\nodeflows$ 与 $\\Theta$；执行 $F_1\\text{–}F_6$ 明文主干，Phase 1 先绑定见证、Phase 2 单挑战聚合验源/结算承诺，经跨月群加同态与企业级 $\\mathit{org}$ 静态归并生成 $\\Pi_t, \\Pi_{\\rm yr}, \\Pi^{\\rm rel}$（修订版另做联合旧细表 $\\pubtable^{(0)}$ LP 评估）。",
       seesPlaintext: ["授权全年月报开口 $(\\slotfields_{t,i},\\beta_{t,i})$", "双签结算开口 $(\\mathsf s_k,\\beta_k^{\\rm set})$、矩阵 $\\nodeflows$、$E_{\\rm trade}$ 与规则 $\\Theta$"],
       hiddenFrom: ["无法篡改已登记的签名承诺，亦无法绕过 21 组 ZK 约束伪造因子或泄露敏感细表"]
     },
@@ -299,14 +299,14 @@ window.VC.DATA = (function () {
       id: "log",
       name: "RFC 9162 透明日志与四方协作见证",
       shortSub: "生态 · 电网 · 统计 · 第三方（≥3/4 联署日志头 STH_h）",
-      addedTag: "登记 v, σ, C_Θ · h_R · B_t, r^{rcp} · B_S, C_M, C_{trade} · h_{pkg} · 联合随机种子 ω_t",
+      addedTag: "登记 v, σ, C_{Θ} · h_{R}(含 org) · B_{t}, r^{rcp} · B_{S}(对账/联署), C_{M}, C_{trade} · AuditSummary_{t}, ReleaseStatus, table_status · seed_{t}",
       group: "log",
       proposedOnly: true,
       x: 18, y: 616, w: 1144, h: 68,
       trust: "至多 1 方作恶或离线（$|\\mathcal S_h|\\ge 3/4$ 联署有效）",
       presentWork: "现行流程无公开只追加透明日志与多方协作见证层。",
-      addedWork: "登记全部公开规范、名录摘要、月度清单摘要与回执根、双签清单与矩阵承诺及发布包摘要；四方独立验只追加一致性 $\\verifycons$ 后联署 $\\mathrm{STH}_h$，并在月报截止后释放随机贡献生成公开抽检种子 $\\mathit{seed}_t$。",
-      seesPlaintext: ["全部公开摘要与承诺点 $(v,\\sigma,\\rosterdigest,B_t,\\receiptroot_t,B_S,C_M,C_{\\rm trade},C_\\Theta,\\pkgdigest)$", "协作随机贡献 $a_{\\nu,t}$ 与公开种子 $\\mathit{seed}_t$"],
+      addedWork: "登记规范、含 $\\mathit{org}$ 名录摘要、月度清单与回执根、双签清单及显式对账/异议状态、矩阵承诺、<code>AuditSummary_t</code>、<code>table_status</code> 与 <code>ReleaseStatus</code> 替代链；四方独立验 $\\verifycons$ 联署 $\\mathrm{STH}_h$ 并联合释放随机种子 $\\mathit{seed}_t$。",
+      seesPlaintext: ["全部公开摘要、承诺点、对账状态、<code>AuditSummary_t</code>、<code>table_status</code> 与 <code>ReleaseStatus</code>", "协作随机贡献 $a_{\\nu,t}$ 与公开种子 $\\mathit{seed}_t$"],
       hiddenFrom: ["全部电厂原始月报明文、单笔结算电量、精确送电矩阵 $\\nodeflows$ 与保密披露参数 $\\Theta$"]
     }
   ];
@@ -512,8 +512,8 @@ window.VC.DATA = (function () {
     },
     {
       step: 2, phase: 1, short: "登记名录",
-      title: "登记年度应报机组名录摘要与公开统计常量",
-      summary: "省级生态部门核送辖区机组登记项汇聚为排序名录 $\\mathcal R$（2,225 单元、4,450 槽/月）并锚定摘要 $\\rosterdigest,\\capdigest$；统计局、中电联与 IEA 提供公开电量及境外因子固化为电路常量。",
+      title: "登记年度应报机组名录（含法人 $\\mathit{org}$）与公开统计常量",
+      summary: "省级生态部门核送含 20 位法人归属标识 $\\mathit{org}$ 的排序名录 $\\mathcal R$（2,225 单元、4,450 槽/月）并锚定摘要 $\\rosterdigest,\\capdigest$，支持披露电路企业级静态归并去重；统计局、中电联与 IEA 提供公开常量固化入电路。",
       edgeIds: ["e2_pmee_log", "e2_nbs_calc"]
     },
     {
@@ -536,8 +536,8 @@ window.VC.DATA = (function () {
     },
     {
       step: 6, phase: 2, short: "源头抽检",
-      title: "审计支线 $F_{\\rm aud}$：事前概率承诺、联合取种与留样复测",
-      summary: "省级生态部门事前登记保密抽检概率承诺 $P^\\pi_{t,u}$；待 $B_t$ 经见证后 $\\ge 3$ 家协作方释放随机数生成公开种子 $\\mathit{seed}_t$，产出抽检名单证明 $\\Pi^{\\rm sel}_t$；核查机构凭单条 $\\pedopen$ 到厂验真并复测留样。",
+      title: "审计支线 $F_{\\rm aud}$：抽检证明、办案进度与跨舍入界修订链",
+      summary: "省级生态部门事前登记概率承诺 $P^\\pi_{t,u}$；$\\ge 3$ 方释放随机数生成 $\\mathit{seed}_t$ 并产出 $\\Pi^{\\rm sel}_t$；核查机构凭单条 $\\pedopen$ 复测留样并由省级登记 <code>AuditSummary_t</code>（查实错报致任一四位发布值跳变即发 <code>rev+1</code> 替代链，TC-3）。",
       edgeIds: ["e6_log_pmee", "e6_pmee_log", "e6_ver_gen"]
     },
     {
@@ -548,32 +548,32 @@ window.VC.DATA = (function () {
     },
     {
       step: 8, phase: 3, short: "双签结算",
-      title: "跨省买卖双方共享致盲双签 3 维结算承诺 $P_k^{\\rm set}$",
-      summary: "买卖双方核对 $(a_k,b_k,t_k,Q_k)$ 后共同生成 3 维 Pedersen 承诺 $P_k^{\\rm set}$ 并分别签名，由各省级电网归集清单 $J_S$，彻底封堵电网单方虚报省际净送电空间。",
+      title: "跨省买卖双签 3 维结算承诺 $P_k^{\\rm set}$ 与原件独立异议权",
+      summary: "买卖双方核对 $(a_k,b_k,t_k,Q_k)$ 后共享致盲双签 $P_k^{\\rm set}$ 交电网归集清单 $J_S$；封账公示期发现漏收时，任一方仅凭双签原件即可独立向透明日志发起异议，无需依赖电网受理回执（TC-1）。",
       edgeIds: ["e8_traders_grid"]
     },
     {
-      step: 9, phase: 3, short: "电网矩阵",
-      title: "电网与交易机构登记矩阵/交易承诺并交付授权开口",
-      summary: "省级电网向透明日志登记双签清单摘要 $B_S$ 与 31 节点送电矩阵承诺 $C_M$，电力交易机构登记非化石总量承诺 $C_{\\rm trade}$；同时向核算机构授权交付矩阵、结算与交易明文开口。",
+      step: 9, phase: 3, short: "对账矩阵",
+      title: "市场化子集联署、显式对账确认与矩阵/交易承诺登记",
+      summary: "电网登记 $B_S$ 与 $C_M$，电力交易机构登记 $C_{\\rm trade}$ 并联署市场化子集 $J_S^{\\rm mkt}$，应对账主体向日志登记显式确认 <code>ZERO_DIFF</code> 闭环防删；同步向核算机构授权交付矩阵、结算与交易开口（TC-1）。",
       edgeIds: ["e9_grid_log", "e9_exch_log", "e9_grid_calc"]
     },
     {
       step: 10, phase: 3, short: "年度证明",
-      title: "跨月同态群加，执行 $F_3\\text{–}F_6$ 生成 $\\Pi_{\\rm yr}$ 与 $\\Pi^{\\rm rel}$",
-      summary: "12 期承诺公开群加得 $H_{\\rm yr}=\\sum H_t$ 与 $C_{\\rm grp}=\\sum H_t^{\\rm grp}$；年度电路递归验 12 份月证、单挑战聚合验 813 条结算、验 M-矩阵残差与四位舍入；披露电路单次打开 $C_{\\rm grp}$ 验上下替代表。",
+      title: "跨月同态群加，执行 $F_3\\text{–}F_6$（含 $\\mathit{org}$ 静态归并）生成证明",
+      summary: "12 期承诺公开群加得 $H_{\\rm yr},C_{\\rm grp}$；年度电路递归验 12 月证、聚合 813 结算、验 M-矩阵残差与舍入；披露电路单次打开 $C_{\\rm grp}$ 按 $\\mathit{org}$ 静态归并去重验保护宽度（不可行时触发独立停发，TC-2/TC-4）。",
       edgeIds: ["e10_calc_pub", "e10_calc_log"]
     },
     {
       step: 11, phase: 4, short: "联合发布",
-      title: "两部门随因子表公开分组细表、承诺清单与 14 份证明",
-      summary: "两部门确认发布包摘要 $\\pkgdigest$ 已写入见证日志，向社会公开发布 40 个四位因子 $\\mathbf f$、经披露控制的细表 $\\pubtable$、公开清单 $J_t, J_S$ 与 14 份零知识证明。",
+      title: "两部门发布因子表、<code>table_status</code> 签章与版本链声明",
+      summary: "两部门确认 $\\pkgdigest$、<code>table_status</code> $\\in\\{\\mathtt{PUBLISHED},\\mathtt{WITHHELD}\\}$ 与 <code>ReleaseStatus(yr,rev)</code> 已入见证日志，公开发布 40 个四位因子 $\\mathbf f$、可选细表 $\\pubtable$、公开清单与核验包（TC-3/TC-4）。",
       edgeIds: ["e11_pub_public"]
     },
     {
-      step: 12, phase: 4, short: "公众核验",
-      title: "外部使用方零明文端到端验收后采用因子算购电排放",
-      summary: "外部使用方校验 $\\ge 3$ 方联署日志头 $\\mathrm{STH}_h$，本地重建验证键 $\\widehat{\\mathsf{vd}}_{\\mathcal C}$，公开重算 $P_t^\\star, H_{\\rm yr}, C_{\\rm grp}, P_S^\\star$ 并调用 $\\zkverify$ 验收 14 份证明，全过程零接触任何商业明文。",
+      step: 12, phase: 4, short: "三态核验",
+      title: "外部使用方校版本链并执行三态零明文核验后采用有效因子",
+      summary: "公众验 $\\ge 3$ 方日志头 $\\mathrm{STH}_h$、最新 <code>ReleaseStatus</code> 与各期 <code>AuditSummary_t</code>，重建验证键并依 <code>table_status</code> 输出 <code>ACCEPT_FULL</code>、<code>ACCEPT_FACTORS_ONLY</code>（停发跳过 $\\Pi^{\\rm rel}$）或 <code>REJECT</code>。",
       edgeIds: ["e12_log_public"]
     }
   ];
@@ -605,13 +605,13 @@ window.VC.DATA = (function () {
     {
       id: "e2_pmee_log", step: 2, from: "prov_mee", to: "log", channel: "public",
       pts: [[456, 467], [472, 467], [472, 616]], labelPos: [472, 604],
-      svgText: "登记 h_{R}, h_{cap}",
-      labelTex: "核送机组名录并登记公开摘要 $\\rosterdigest, \\capdigest$",
-      messageTex: "$$\\mathcal R = (e_j)_{j=0}^{|\\mathcal R|-1},\\; e_j = (\\mathit{id}_j, a_j, \\mathit{mask}_j, \\mathit{cap}_j, m_{j,0}, m_{j,1}),\\; \\rosterdigest = \\bytehash(\\operatorname{Enc}(\\mathcal R))$$",
-      verifyTex: "$\\operatorname{key}(e_j) = (a_j,\\mathit{cap}_j,m_{j,0},m_{j,1},\\mathit{id}_j)$ 严格递增；$n = K|\\mathcal R| = 4\\,450$ 槽/月固化进电路固定列。",
-      visibility: "完全公开；核验者本地以 $\\mathcal R$ 重建电路验证数据 $\\widehat{\\mathsf{vd}}_{\\mathcal C}$。",
-      threat: "锁定全年应报机组范围，杜绝计算端选择性遗漏高排放机组。",
-      constraints: ["M1", "D4"]
+      svgText: "名录 h_{R}(含 org)",
+      labelTex: "核送含法人 $\\mathit{org}$ 机组名录并登记摘要 $\\rosterdigest, \\capdigest$",
+      messageTex: "$$\\mathcal R = (e_j)_{j=0}^{|\\mathcal R|-1},\\; e_j = (\\mathit{id}_j, \\mathit{org}_j, a_j, \\mathit{mask}_j, \\mathit{cap}_j, m_{j,0}, m_{j,1}),\\; \\rosterdigest = \\bytehash(\\operatorname{Enc}(\\mathcal R))$$",
+      verifyTex: "$\\operatorname{key}(e_j) = (a_j,\\mathit{cap}_j,m_{j,0},m_{j,1},\\mathit{id}_j)$ 严格递增；新增 20 位法人字段 $\\mathit{org}_j\\in[0,2^{20})$ 固化进电路常量列供 D1/D5 企业级归并去重（TC-2）。",
+      visibility: "完全公开；核验者本地以 $\\mathcal R$ 重建电路验证数据 $\\widehat{\\mathsf{vd}}_{\\mathcal C}$ 与 $\\mathit{org}$ 归属映射。",
+      threat: "锁定全年应报范围并堵住单企多机组/跨子格绕过 $N_{\\min}$ 与支配规则的槽位粒度漏洞。",
+      constraints: ["M1", "D1", "D4", "TC-2"]
     },
     {
       id: "e2_nbs_calc", step: 2, from: "nbs", to: "calc", channel: "public",
@@ -693,24 +693,24 @@ window.VC.DATA = (function () {
     {
       id: "e6_pmee_log", step: 6, from: "prov_mee", to: "log", channel: "public",
       pts: [[456, 450], [478, 450], [478, 616]], labelPos: [478, 514],
-      svgText: "B_{π,t}, Π^{sel}_{t}",
-      labelTex: "事前概率承诺清单 $B_{\\pi,t}$ 与名单证明 $\\Pi^{\\rm sel}_t$",
+      svgText: "Π^{sel}_{t} & 进度",
+      labelTex: "登记概率承诺 $B_{\\pi,t}$、名单证明 $\\Pi^{\\rm sel}_t$ 与办案进度 <code>AuditSummary_t</code>",
       messageTex: "$$P^\\pi_{t,u} = \\beta^\\pi_{t,u} G_0 + u G_1 + q_{u,t} G_2 + \\probsalt_{u,t} G_3,\\quad \\mathsf x_t^{\\rm sel} = (\\mathit{seed}_t, C_\\pi, B_{\\pi,t}, r_{\\pi,t}, P^{\\pi\\star}_t, \\mathbf b_t^{\\rm sel}, |L_t|, \\mathrm{period}_t)$$",
-      verifyTex: "外部使用方逐月验收 $\\zkverify(\\mathsf{vd}^{\\rm sel}_t, \\mathsf x_t^{\\rm sel}, \\Pi^{\\rm sel}_t) = 1$（全年 12 份）。",
-      visibility: "抽检概率 $q_{u,t}$ 保密，名单 $L_t$ 与零知识证明公开。",
-      threat: "防监管方泄露高风险机组重点稽查概率或偏袒跳过已中签企业。",
-      constraints: ["S1", "S2", "S3"]
+      verifyTex: "公开电路验证“名单与已承诺概率一致”；概率生成规则与报警复算由授权审计方复核；日志按期公开 <code>AuditSummary_t</code>（抽中/结案/逾期/查实/处置计数，TC-3）。",
+      visibility: "抽检概率 $q_{u,t}$ 保密，名单 $L_t$、零知识证明与异步办案进度公开。",
+      threat: "防监管偏袒跳过中签企业，并公开异步复测结案状态避免抽检石沉大海。",
+      constraints: ["S1", "S2", "S3", "TC-3"]
     },
     {
       id: "e6_ver_gen", step: 6, from: "verifier", to: "gen", channel: "private",
       pts: [[236, 559], [212, 559], [212, 234]], labelPos: [212, 418],
       svgText: "验真复测",
-      labelTex: "核查机构凭单条开口验真并复测留样",
-      messageTex: "$$\\text{对抽中机组 } u\\in L_t:\\; \\pedopen(P_{t,i}, \\slotfields_{t,i}, \\beta_{t,i}) = 1,\\quad h_{u,t} = \\frac{\\FC\\cdot\\NCV}{E_{\\text{发}}}$$",
-      verifyTex: "现场核对原始台账、关口电量平衡 $\\sum E_{{\\text{发}},u}+E_{\\text{下网}}=E_{\\text{上网}}+E_{\\text{厂用}}+E_{\\text{损耗}}$ 与留样复测值。",
+      labelTex: "核查机构凭单条开口验真复测并反馈错报修订",
+      messageTex: "$$\\text{对抽中机组 } u\\in L_t:\\; \\pedopen(P_{t,i}, \\slotfields_{t,i}, \\beta_{t,i}) = 1,\\quad \\exists j:\\ \\round_4(\\EF'_j)\\ne\\round_4(\\EF_j)\\Rightarrow \\mathit{rev}+1$$",
+      verifyTex: "现场核对原始台账、关口电量平衡与留样复测；查实错报保留原承诺，合并当年全部更正重算 40 项四位发布值，任一跳变即触发 <code>rev+1</code> 版本链（TC-3）。",
       visibility: "仅对入选名单 $L_t$ 机组实施，不触碰其余未抽中企业隐私。",
-      threat: "补齐密码学边界之外的实物煤耗与煤质真实性约束（未报警少报上限 1.6%–2.4%）。",
-      constraints: ["物理审计支线 F_aud"]
+      threat: "补齐密码学边界之外的实物真实性约束，杜绝跨四位半步舍入界跳变漏修订。",
+      constraints: ["物理审计支线 F_aud", "TC-3"]
     },
     {
       id: "e7_plat_calc", step: 7, from: "platform", to: "calc", channel: "private",
@@ -737,35 +737,35 @@ window.VC.DATA = (function () {
     {
       id: "e8_traders_grid", step: 8, from: "traders", to: "grid", channel: "public",
       pts: [[896, 44], [868, 44], [868, 126], [844, 126]], labelPos: [870, 88],
-      svgText: "双签 P_{k}^{set}",
-      labelTex: "买卖双方双签 3 维结算承诺 $P_k^{\\rm set}$ 交电网归集",
+      svgText: "双签 P_{k}^{set} / 异议",
+      labelTex: "买卖双方双签 3 维结算承诺 $P_k^{\\rm set}$（含原件独立异议权）",
       messageTex: "$$P_k^{\\rm set} = \\beta_k^{\\rm set} G_0 + (32\\,\\mathsf{idx}(a_k)+\\mathsf{idx}(b_k)) G_1 + t_k G_2 + \\operatorname{Enc}_{10}(Q_k) G_3$$",
-      verifyTex: "买卖双方分别对 $(\\text{买/卖方}, P_k^{\\rm set})$ 签名，电网归集清单 $J_S$；年度电路以单挑战 $r_{\\rm set}$ 聚为 1 条 4 基点等式。",
+      verifyTex: "买卖双方分别对 $(\\text{买/卖方}, P_k^{\\rm set})$ 签名交电网归集 $J_S$；公示期漏收时任一方凭双签原件独立向日志提异议（不依赖电网回执），电路 A3 单挑战聚为 1 条 4 基点等式（TC-1）。",
       visibility: "双签承诺清单 $J_S$ 公开；单笔结算电量 $Q_k$ 保密。",
-      threat: "消除电网单方虚报省际净送电空间（无结算约束时北京因子可被压低 $0.15\\,\\mathrm{kgCO_2/kWh}$）。",
-      constraints: ["A3"]
+      threat: "既防篡改又防电网在年鉴容差窗（区域间 $\\pm 2\\%$、跨区直流 $\\pm 8\\%$）内静默漏记。",
+      constraints: ["A3", "TC-1"]
     },
     {
       id: "e9_grid_log", step: 9, from: "grid", to: "log", channel: "public",
       pts: [[722, 304], [722, 616]], labelPos: [722, 320],
-      svgText: "登记 B_{S}, C_{M}",
-      labelTex: "电网向透明日志登记双签清单摘要 $B_S$ 与矩阵承诺 $C_M$",
-      messageTex: "$$B_S = \\bytehash(\\operatorname{Enc}(J_S)),\\quad C_M = \\pedcommit(\\operatorname{vec}(\\nodeflows), E_{\\text{蒙东}}, E_{\\text{蒙西}}; \\beta_M)$$",
-      verifyTex: "公开写入透明日志；其中 $C_M$ 绑定 932 维向量（930 非对角节点流 + 蒙东/蒙西发电量），采用定宽分块/IPA 承诺。",
-      visibility: "仅公开承诺与清单摘要，省际精确送电拓扑 $\\nodeflows$ 保持保密。",
-      threat: "防止电网在提交后随核算结果动态调整送电矩阵。",
-      constraints: ["A3", "A4"]
+      svgText: "B_{S}, C_{M} & 对账",
+      labelTex: "电网登记 $B_S, C_M$ 并协同完成封账前显式对账确认",
+      messageTex: "$$B_S = \\bytehash(\\operatorname{Enc}(J_S)),\\quad C_M = \\pedcommit(\\operatorname{vec}(\\nodeflows), E_{\\text{蒙东}}, E_{\\text{蒙西}}; \\beta_M),\\quad \\mathsf{recon}\\in\\{\\mathtt{ZERO\\_DIFF},\\mathtt{OPEN\\_DIFF}\\}$$",
+      verifyTex: "有限个应对账主体（各省级交易/调度节点）签发 <code>ZERO_DIFF</code> 确认且无未决原件异议方认定对账完备；$C_M$ 绑定 932 维矩阵向量（TC-1）。",
+      visibility: "承诺、清单摘要与对账状态公开；省际精确送电拓扑 $\\nodeflows$ 保密。",
+      threat: "严格区分“全员核对无差”与“公示期静默未发声”，封堵电网单方删漏与事后调参。",
+      constraints: ["A3", "A4", "TC-1"]
     },
     {
       id: "e9_exch_log", step: 9, from: "exchange", to: "log", channel: "public",
       pts: [[844, 52], [860, 52], [860, 324], [704, 324], [704, 616]], labelPos: [786, 324],
-      svgText: "登记 C_{trade}",
-      labelTex: "电力交易机构签发并登记非化石总量承诺 $C_{\\rm trade}$",
-      messageTex: "$$E_{\\rm trade} = \\sum_g E_g,\\quad C_{\\rm trade} = \\pedcommit(\\operatorname{Enc}_{10}(E_{\\rm trade});\\,\\beta_{\\rm tr})$$",
-      verifyTex: "用于全国扣除非化石市场化交易电量排放因子 $\\EF_{\\rm residual} = \\Em_n / (E_n - E_{\\rm trade})$ 的电路内打开校验。",
-      visibility: "承诺点公开登记；精确交易量按授权交付核算机构。",
-      threat: "防止在计算扣除交易口径因子时人为虚增或压低非化石交易总量。",
-      constraints: ["A4", "A7"]
+      svgText: "C_{trade} & 联署 B_{S}",
+      labelTex: "电力交易机构签发 $C_{\\rm trade}$ 并联署市场化子集 $J_S^{\\rm mkt}$",
+      messageTex: "$$C_{\\rm trade} = \\pedcommit(\\operatorname{Enc}_{10}(E_{\\rm trade});\\,\\beta_{\\rm tr}),\\quad \\signedobj{\\text{交易}}{(B_S,\\, J_S^{\\rm mkt}\\subseteq J_S)}$$",
+      verifyTex: "交易机构联署显式标定市场化跨省交易子集 $J_S^{\\rm mkt}$，非市场化计划潮流 $J_S^{\\rm plan}=J_S\\setminus J_S^{\\rm mkt}$ 另列省级电网/调度对账责任主体（TC-1）。",
+      visibility: "承诺点与子集联署公开登记；精确交易量按授权交付核算机构。",
+      threat: "厘清市场化与非市场化跨省交易的对账权责，防非化石总量与跨省结算口径偏移。",
+      constraints: ["A4", "A7", "TC-1"]
     },
     {
       id: "e9_grid_calc", step: 9, from: "grid", to: "calc", channel: "private",
@@ -782,45 +782,45 @@ window.VC.DATA = (function () {
       id: "e10_calc_pub", step: 10, from: "calc", to: "publisher", channel: "proof",
       pts: [[1064, 442], [1064, 414]], labelPos: [1106, 428],
       svgText: "f, T_{pub}, Π_{yr}, Π^{rel}",
-      labelTex: "交付 40 因子 $\\mathbf f$、细表 $\\pubtable$ 与年度/披露证明",
-      messageTex: "$$(\\mathbf f \\in \\mathbb Q^{40},\\; \\pubtable,\\; \\Pi_{\\rm yr},\\; \\Pi^{\\rm rel})$$",
-      verifyTex: "满足残差界 $|\\psi_j|+\\gamma_j\\le T s_j$、四位舍入格 $[f_j-\\delta,f_j+\\delta)$ 及全部敏感格上下替代表 $Y^-, Y^+$ 可行性。",
-      visibility: "两部门核准后组装年度发布包清单 $\\pkgmanifest$。",
-      threat: "若任一因子跨舍入边界则升高精度档重证；若细表保护宽度不可行则终止细表发布。",
-      constraints: ["A1–A7", "D1–D5"]
+      labelTex: "交付 40 因子 $\\mathbf f$、可选细表 $\\pubtable$ 与年度/披露证明",
+      messageTex: "$$(\\mathbf f \\in \\mathbb Q^{40},\\; \\Pi_{\\rm yr},\\; \\text{可选 } (\\pubtable,\\Pi^{\\rm rel}),\\; \\mathtt{table\\_status})$$",
+      verifyTex: "满足残差界 $|\\psi_j|+\\gamma_j\\le T s_j$、四位舍入格及按 $\\mathit{org}$ 归并后的上下替代表可行性；若保护不可行或跨版叠加 $\\pubtable^{(0)}$ 违宽，由审计方复核后置 <code>table_status=WITHHELD</code> 独立停发细表（TC-2/TC-4）。",
+      visibility: "两部门核准签章后组装年度发布包清单 $\\pkgmanifest$。",
+      threat: "任一因子跨舍入界则升档重证；极端场景独立停发细表而不阻断年度因子发布。",
+      constraints: ["A1–A7", "D1–D5", "TC-2", "TC-4"]
     },
     {
       id: "e10_calc_log", step: 10, from: "calc", to: "log", channel: "proof",
       pts: [[992, 592], [992, 616]], labelPos: [988, 604],
-      svgText: "同态 H_{yr}, C_{grp}, h_{pkg}",
-      labelTex: "登记跨月同态和 $H_{\\rm yr}, C_{\\rm grp}$ 与发布包摘要 $\\pkgdigest$",
-      messageTex: "$$H_{\\rm yr} = \\sum_{t=1}^{12} H_t,\\quad C_{\\rm grp} = \\sum_{t=1}^{12} H_t^{\\rm grp},\\quad \\pkgdigest = \\bytehash(\\operatorname{Enc}(\\pkgmanifest))$$",
-      verifyTex: "跨月群加在椭圆曲线群 $\\mathbb G$ 上公开可重算；$\\pkgdigest$ 经四方见证锚定最终发布包。",
-      visibility: "完全公开，连接年度电路 $\\Pi_{\\rm yr}$ 与披露电路 $\\Pi^{\\rm rel}$ 的同一份年度分组数据。",
-      threat: "确保披露细表 $\\pubtable$ 与 40 个发布因子 $\\mathbf f$ 来自完全一致的 12 个月底层排放数据。",
-      constraints: ["A2", "D1"]
+      svgText: "H_{yr}, C_{grp}, 状态链",
+      labelTex: "登记同态和 $H_{\\rm yr}, C_{\\rm grp}$、发布包摘要 $\\pkgdigest$ 与版本/细表状态",
+      messageTex: "$$H_{\\rm yr} = \\sum_{t=1}^{12} H_t,\\; C_{\\rm grp} = \\sum_{t=1}^{12} H_t^{\\rm grp},\\; \\pkgdigest = \\bytehash(\\operatorname{Enc}(\\pkgmanifest)),\\; \\mathtt{ReleaseStatus}(yr,rev),\\; \\mathtt{table\\_status}$$",
+      verifyTex: "跨月群加公开可重算；$\\pkgdigest$、细表停发签章与版本替代指针（<code>ACTIVE</code> / <code>SUPERSEDED_BY</code>）经四方见证锚定日志（TC-3/TC-4）。",
+      visibility: "完全公开，确保披露细表、年度因子与跨版修订状态在日志中可追溯。",
+      threat: "防止外部误用已被修订版替代的旧发布包，并固定细表停发决定防随意篡改。",
+      constraints: ["A2", "D1", "TC-3", "TC-4"]
     },
     {
       id: "e11_pub_public", step: 11, from: "publisher", to: "public", channel: "public",
       pts: [[972, 338], [972, 304]], labelPos: [946, 321],
-      svgText: "f, T_{pub}, 14 证",
-      labelTex: "随因子表公开发布细表、清单与 14 份零知识证明核验包",
-      messageTex: "$$\\text{ReleasePkg} = (\\pkgmanifest,\\; \\mathbf f,\\; \\pubtable,\\; (J_t)_{t=1}^{12},\\; J_S,\\; \\Pi_{\\rm yr},\\; \\Pi^{\\rm rel},\\; (L_t,\\Pi^{\\rm sel}_t)_{t=1}^{12})$$",
-      verifyTex: "核对逐文件摘要与 $\\pkgdigest$ 一致；所有企业签名与买卖双签公开可查。",
+      svgText: "f, 状态位, 证明包",
+      labelTex: "随因子表公开清单状态位 <code>table_status</code>、可选细表与核验包",
+      messageTex: "$$\\text{ReleasePkg} = (\\pkgmanifest(\\mathtt{table\\_status}),\\; \\mathbf f,\\; (J_t)_{t=1}^{12},\\; J_S,\\; \\Pi_{\\rm yr},\\; (L_t,\\Pi^{\\rm sel}_t)_{t=1}^{12},\\; \\text{可选 } \\pubtable,\\Pi^{\\rm rel})$$",
+      verifyTex: "核对逐文件摘要与 $\\pkgdigest$ 一致；<code>PUBLISHED</code> 时附 $\\pubtable,\\Pi^{\\rm rel}$，<code>WITHHELD</code> 时仅发年度因子与必选证明（TC-4）。",
       visibility: "完全对社会公开，不含任何单厂燃料量、单笔结算或精确送电矩阵。",
-      threat: "使外部使用方在不触碰商业机密前提下获得可数学验证的碳排放因子。",
-      constraints: ["端到端公开核验包"]
+      threat: "解决合法停发细表与公开核验器强制验 $\\Pi^{\\rm rel}$ 的口径冲突。",
+      constraints: ["三态公开核验包", "TC-4"]
     },
     {
       id: "e12_log_public", step: 12, from: "log", to: "public", channel: "proof",
       pts: [[1136, 616], [1136, 606], [1172, 606], [1172, 264], [1162, 264]], labelPos: [1096, 321],
-      svgText: "STH_{h} · VerifyZK",
-      labelTex: "公众核验见证日志头 $\\mathrm{STH}_h$ 并离线验收 14 份证明",
-      messageTex: "$$\\zkverify(\\mathsf{vd}_{\\rm yr},\\annualpub,\\Pi_{\\rm yr}) = 1 \\;\\land\\; \\zkverify(\\mathsf{vd}_{\\rm rel},\\mathsf x_{\\rm rel},\\Pi^{\\rm rel}) = 1 \\;\\land\\; \\bigwedge_{t=1}^{12}\\zkverify(\\mathsf{vd}^{\\rm sel}_t,\\mathsf x^{\\rm sel}_t,\\Pi^{\\rm sel}_t) = 1$$",
-      verifyTex: "验 $|\\mathcal S_h|\\ge 3$ 见证联署 $\\to$ 重建 $\\widehat{\\mathsf{vd}}_{\\mathcal C}$ $\\to$ 重算 $P_t^\\star, H_{\\rm yr}, C_{\\rm grp}, P_S^\\star$ $\\to$ 验收 14 份证明。",
-      visibility: "公众离线即可完成全量密码学验收，验收通过后计算 $\\Em_{\\text{购电}} = E_{\\text{购电}}\\cdot\\EF_{\\text{用电}}$。",
-      threat: "端到端闭合计算可信缺口，无需信任单一核算机构或平台诚实。",
-      constraints: ["A1–A7", "D1–D5", "S1–S3"]
+      svgText: "版本链 · 三态核验",
+      labelTex: "公众核验日志版本链并执行三态离线验收",
+      messageTex: "$$\\mathsf{Verify}(\\cdot) \\in \\{\\mathtt{ACCEPT\\_FULL},\\; \\mathtt{ACCEPT\\_FACTORS\\_ONLY},\\; \\mathtt{REJECT}\\}$$",
+      verifyTex: "验 $|\\mathcal S_h|\\ge 3$ 联署 $\\to$ 查 <code>ReleaseStatus</code> 与 <code>AuditSummary_t</code> $\\to$ 验结算对账 <code>ZERO_DIFF</code> $\\to$ 验 $\\Pi_{\\rm yr}$ 与 12 份 $\\Pi^{\\rm sel}_t$ $\\to$ 按 <code>table_status</code> 验 $\\Pi^{\\rm rel}$ 或返回 <code>ACCEPT_FACTORS_ONLY</code>。",
+      visibility: "公众离线即可完成全量密码学与版本链验收，选用当前生效版 $\\EF_{\\text{用电}}$。",
+      threat: "端到端闭合计算可信、结算防删、企业级披露与修订追溯全部协议边界（TC-1–TC-4）。",
+      constraints: ["A1–A7", "D1–D5", "S1–S3", "TC-1–TC-4"]
     }
   ];
 
@@ -833,7 +833,7 @@ window.VC.DATA = (function () {
     { id: "public", label: "外部公众", focusActors: ["public", "users", "publisher", "log", "prov_mee"] }
   ];
 
-  // 6. 21 组零知识约束（与 report_plan v3.5 严格对齐）
+  // 6. 21 组零知识约束（与 report_plan v4.8 严格对齐）
   const CIRCUIT_IO = {
     F1: {
       name: "月度电路 $\\Pi_t$（M1–M6）",
@@ -922,7 +922,7 @@ window.VC.DATA = (function () {
         id: "A2", circuit: "年度 $\\Pi_{\\rm yr}$",
         title: "跨月加法同态汇总与年度半进位取整",
         math: "H_{\\rm yr}=\\sum_{t=1}^{12} H_t,\\; C_{\\rm grp}=\\sum_{t=1}^{12} H_t^{\\rm grp};\\quad D_{\\rm Em}(2e-1)\\le 2S^{\\rm yr}<D_{\\rm Em}(2e+1)",
-        desc: "年度电路仅一次性打开 31 维 $H_{\\rm yr}$（$S_a^{\\rm yr}<2^{109}$ 无模回绕）并校验半进位取整，免打开 $C_{\\rm grp}$。"
+        desc: "年度电路仅一次性打开 31 维 $H_{\\rm yr}$（$0\\le S_a^{\\rm yr}<2^{113}$ 无模回绕）并校验半进位取整，免打开 $C_{\\rm grp}$。"
       }
     ],
     F3: [
@@ -930,7 +930,7 @@ window.VC.DATA = (function () {
         id: "A3", circuit: "年度 $\\Pi_{\\rm yr}$",
         title: "双签结算 3 维 Pedersen 聚合与净送电互补",
         math: "P_S^\\star=\\beta_S^\\star G_0+\\sum_{d=1}^3 s_d^\\star G_d;\\quad F_{ab},F_{ba}\\ge 0,\\; F_{ab}F_{ba}=0,\\; F_{ab}-F_{ba}=Q_{ab}-Q_{ba}",
-        desc: "单挑战 $r_{\\rm set}$ 将 813 条双签结算聚为唯一 1 条 4 基点等式，将省际净送电严格锚定于买卖双签台账。"
+        desc: "单挑战 $r_{\\rm set}$ 将 813 条双签结算聚为唯一 1 条 4 基点等式；TC-1 防删完备性（原件独立异议、显式 <code>ZERO_DIFF</code> 对账与交易联署）在日志与协议层闭环，电路 A3 零改动。"
       },
       {
         id: "A4", circuit: "年度 $\\Pi_{\\rm yr}$",
@@ -970,33 +970,33 @@ window.VC.DATA = (function () {
     F6: [
       {
         id: "D1", circuit: "披露 $\\Pi^{\\rm rel}$",
-        title: "单次打开同态 $C_{\\rm grp}$ 并重建真实细表",
-        math: "C_{\\rm grp}=\\pedcommit(\\mathbf V_{\\rm yr};\\beta_{\\rm yr}^{\\rm grp}),\\quad N_c = \\sum_{i\\in c}\\mathbf 1\\{\\FC_i^{\\rm yr}>0\\}",
-        desc: "直接打开跨月群加承诺 $C_{\\rm grp}$，按 $(a,\\mathit{cap},m)$ 累加真实格值并按发布刻度半进位取整，校验边际和。"
+        title: "打开同态 $C_{\\rm grp}$、静态 $\\mathit{org}$ 归并与边际去重（TC-2）",
+        math: "(Q^{\\rm yr}_{c,e},\\FC^{\\rm yr}_{c,e})=\\sum_{i\\in c,\\,\\mathit{org}(i)=e}(Q^{\\rm yr}_i,\\FC^{\\rm yr}_i),\\quad N_c=\\sum_e\\mathbf 1\\{\\FC^{\\rm yr}_{c,e}>0\\}",
+        desc: "直接打开 $C_{\\rm grp}$ 后，依公开名录 $\\mathcal R$ 固化映射对内部格与边际格均按重点排放法人 $\\mathit{org}$ 静态累加并去重计数，消除单企多机组/跨子格重复计数漏洞。"
       },
       {
         id: "D2", circuit: "披露 $\\Pi^{\\rm rel}$",
-        title: "打开保密规则 $C_\\Theta$、三项判敏与强制抑制",
+        title: "打开保密规则 $C_\\Theta$、企业级三项判敏与强制抑制",
         math: "s_c = \\mathbf 1\\!\\left\\{N_c<N_{\\min}\\lor\\bigvee_d(100y_{1,d}>\\kappa Y_d\\lor 100Y_{{\\rm rest},d}<\\eta_{\\rm prot}y_{1,d})\\right\\},\\quad s_c\\le b_c^{\\rm sup}",
-        desc: "校验保密参数 $\\Theta$ 符合公开政策界限，敏感格强制抑制并允许选定互补抑制格。"
+        desc: "校验保密参数 $\\Theta$ 符合公开界限；基于归并后的企业级 $(y_1,y_2,Y_{\\rm rest})$ 判敏并强制抑制，允许补选互补抑制格。"
       },
       {
         id: "D3", circuit: "披露 $\\Pi^{\\rm rel}$",
         title: "每侧整数保护宽度整除取整约束",
         math: "0\\le 100 d_{\\rm unit}W_1 - a < 100 d_{\\rm unit},\\quad 0\\le W_E H - W_H E < H\\ (H>0)",
-        desc: "以线性余数不等式精确约束热量、燃料与排放的最小保护半宽 $W = \\max(W_1, W_2)$。"
+        desc: "以线性余数不等式精确约束企业级热量、燃料与排放的最小保护半宽 $W = \\max(W_1, W_2)$。"
       },
       {
         id: "D4", circuit: "披露 $\\Pi^{\\rm rel}$",
         title: "联合省级已发布因子的上下替代表可行性",
         math: "0\\le Y_j^\\pm\\le\\overline Y_j,\\quad Y^-_{c,d}\\le y_{{\\rm pub},c,d}-W_{c,d},\\quad Y^+_{c,d}\\ge y_{{\\rm pub},c,d}+W_{c,d}",
-        desc: "电路外求解替代表 $Y^-,Y^+$，电路内验非抑制格不变、边际一致、容量上界与省级排放因子约束，杜绝逆推。"
+        desc: "电路外求解替代表 $Y^-,Y^+$，电路内验非抑制格不变、边际一致、容量上界与省级因子相容；修订版 $\\mathit{rev}\\ge 1$ 另在联合集 $\\mathcal T(\\pubtable^{(0)},\\mathbf f^{(1)})$ 上做外部 LP 评估（TC-4）。"
       },
       {
         id: "D5", circuit: "披露 $\\Pi^{\\rm rel}$",
-        title: "公开细表绑定与内部格抑制排放占比上限",
+        title: "绑定去重 $N_c$ 公开细表与抑制上限（支持独立停发）",
         math: "100\\sum_{c\\in I} b_c^{\\rm sup} E_c \\le \\eta_{\\max}\\sum_{c\\in I} E_c",
-        desc: "验证公开细表 $\\pubtable$ 与抑制掩码逐格一致且内部格抑制排放占比不超 $\\eta_{\\max}\\%$（示例 $10\\%$）。"
+        desc: "内部格与边际格统一输出去重非零法人数 $N_c$；边际抑制上限 $K$ 由公开方计数核验；极端场景签发 <code>table_status=WITHHELD</code> 跳过 $\\Pi^{\\rm rel}$（返回 <code>ACCEPT_FACTORS_ONLY</code>，TC-4）。"
       }
     ],
     Faud: [
@@ -1047,6 +1047,8 @@ window.VC.DATA = (function () {
     tier: "default",
     sdcTop1Share: 62,
     sdcNUnits: 4,
+    sdcNOrgs: 4,
+    sdcGranularity: "org",
     sdcNMin: 3,
     sdcKappa: 70,
     sdcEtaProt: 15,
