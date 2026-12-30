@@ -1,5 +1,5 @@
 /* ==========================================================================
-   板块 3：纯 Pedersen 向量承诺、安全性定理、LLL 攻击分析与 254 位实演
+   板块 3：Pedersen 向量承诺、安全性定理、LLL 攻击分析与 254 位实演（v4.8）
    使用真实 254 位 Pallas 标量阶 q_G + 同步纯 JS SHA-256 + 全 KaTeX 排印
    ========================================================================== */
 window.VC = window.VC || {};
@@ -321,6 +321,11 @@ window.VC.PEDERSEN = (function () {
             <tr><th>公开侧 $P_S^\\star = \\sum r_{\\rm set}^k P_k^{\\rm set}$</th><td><div class="hex-line">${shortHex(s.pPub)}</div></td></tr>
             <tr><th>电路侧 $\\beta_S^\\star G_0 + \\sum_{d=1}^3 s_d^\\star G_d$</th><td><div class="hex-line">${shortHex(s.pCir)}</div></td></tr>
           </table>
+
+          <div class="theorem-box" style="margin-top:10px;margin-bottom:0;">
+            <div class="theorem-title"><span>v4.8 结算完备性补充（I1 / TC-1）</span><span class="tag-badge tag-purple">A3 约束零改动</span></div>
+            上述 4 基点等式严格防止已入账结算记录被篡改；为进一步封堵电网在年鉴容差窗内静默漏记，v4.8 在日志层增设<strong>双签原件独立异议权</strong>（不依赖电网回执）、封账前显式对账确认（<code>ZERO_DIFF</code>）与电力交易机构市场化子集 $J_S^{\\rm mkt}$ 联署。
+          </div>
         </div>
         ${renderRightStack()}
       `;
